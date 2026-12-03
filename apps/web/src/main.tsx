@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { Account } from './pages/Account';
 import { Admin } from './pages/Admin';
+import { Animals } from './pages/Animals';
 import { Forgot, Invite, Login, Reset, Signup, Verify } from './pages/Auth';
 import { Drivers } from './pages/Drivers';
 import { Home } from './pages/Home';
@@ -70,6 +71,7 @@ createRoot(document.getElementById('root')!).render(
             <Route path="transports/new" element={<TransportNew />} />
             <Route path="transports/:id" element={<Transport />} />
             <Route path="drivers" element={<Drivers />} />
+            <Route path="animals" element={<Animals />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings" element={<Settings />} />
           </Route>

@@ -90,12 +90,14 @@ export const orsProvider: RoutingProvider = {
     }>(`${BASE}/v2/directions/driving-car/geojson`, {
       method: 'POST',
       headers: { Authorization: env.orsApiKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ coordinates: points.map((p) => [p.lng, p.lat]), instructions: false }),
+      // The per-leg distances and times ("segments") are only returned together with instructions.
+      body: JSON.stringify({ coordinates: points.map((p) => [p.lng, p.lat]), instructions: true }),
     });
     const feature = body.features[0];
     if (!feature) throw new RoutingError('No driving route was found between those places.');
     const line = feature.geometry.coordinates as LngLat[];
     const { segments, way_points: wayPoints, summary } = feature.properties;
+    if (!segments?.length || !wayPoints?.length) throw new RoutingError('The routing service returned a route without its legs. Please try again.');
     return {
       distanceM: summary.distance,
       durationS: summary.duration,

@@ -1,7 +1,7 @@
-import { MAX_PHOTO_BYTES } from '@petxport/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { api, errorMessage, useMe } from '../lib/api';
+import { preparePhoto } from '../lib/photo';
 import { Button, Card, ErrorNote } from './ui';
 
 const initials = (name: string) =>
@@ -26,30 +26,6 @@ export function Avatar({ name, photo, size = 'md', className = '' }: { name: str
       {initials(name) || '?'}
     </span>
   );
-}
-
-/**
- * Crops the middle square out of a picture, scales it down and re-encodes it as JPEG in the
- * browser. Re-encoding also drops hidden details a phone adds to photos, such as where it was taken.
- */
-async function preparePhoto(file: File): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('Choose a picture file.');
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => {
-    throw new Error('That file could not be read as a picture. Try a JPEG or PNG.');
-  });
-  const side = Math.min(bitmap.width, bitmap.height);
-  for (const [px, quality] of [
-    [400, 0.85],
-    [320, 0.8],
-    [240, 0.75],
-  ] as const) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.min(px, side);
-    canvas.getContext('2d')!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL('image/jpeg', quality).split(',')[1]!;
-    if ((data.length * 3) / 4 <= MAX_PHOTO_BYTES) return data;
-  }
-  throw new Error('That picture could not be made small enough. Try a different one.');
 }
 
 /** Lets someone add, replace or remove the picture of themselves that their teams see. */

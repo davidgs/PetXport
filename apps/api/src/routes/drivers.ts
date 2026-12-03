@@ -6,14 +6,15 @@ import {
   parseInviteList,
   parseCsv,
   type Driver,
+  type DriverHistory,
   type DriverProfileInput,
 } from '@petxport/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { shownName, withOrg, type Tx } from '../db/client.js';
 import { env } from '../env.js';
-import { driverProfiles, memberships, users } from '../db/schema.js';
+import { driverProfiles, legs, memberships, transports, users } from '../db/schema.js';
 import { badRequest, notFound, orgCtx, parse, photoPath, requireManage, type OrgCtx } from '../lib/http.js';
 import { enqueue, registerJob } from '../lib/jobs.js';
 import { getProvider } from '../routing/index.js';
@@ -53,6 +54,9 @@ function driverSelect(tx: Tx, c: OrgCtx) {
       notifySms: driverProfiles.notifySms,
       notifyPush: driverProfiles.notifyPush,
       active: driverProfiles.active,
+      // Finished legs only, and only this organization's: row-level security keeps the count inside it.
+      legsDriven: sql<number>`(select count(*)::int from legs l where l.driver_id = ${users.id} and l.status = 'done')`,
+      lastDroveAt: sql<string | null>`(select to_char(max(l.arrive_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from legs l where l.driver_id = ${users.id} and l.status = 'done')`,
     })
     .from(driverProfiles)
     .innerJoin(users, eq(users.id, driverProfiles.userId))
@@ -248,6 +252,50 @@ export async function driverRoutes(app: FastifyInstance): Promise<void> {
     const row = withPhoto(c, found);
     // Coordinators' notes about a driver are not shown to that driver.
     return c.canManage ? row : { ...row, notes: null };
+  });
+
+  /** What someone has driven for this organization. Their own to see, and coordinators'. */
+  app.get('/drivers/:userId/history', async (req): Promise<DriverHistory> => {
+    const c = orgCtx(req);
+    const { userId } = parse(z.object({ userId: z.string().uuid() }), req.params);
+    if (userId !== c.user.id) requireManage(c);
+    return c.db(async (tx) => {
+      const [totals] = await tx
+        .select({
+          legsDriven: sql<number>`count(*)::int`,
+          metersDriven: sql<number>`coalesce(sum(${legs.distanceM}), 0)::int`,
+          transportsDriven: sql<number>`count(distinct ${legs.transportId})::int`,
+          lastDroveAt: sql<Date | null>`max(${legs.arriveAt})`,
+        })
+        .from(legs)
+        .where(and(eq(legs.driverId, userId), eq(legs.status, 'done')));
+      const rows = await tx
+        .select({
+          legId: legs.id,
+          transportId: legs.transportId,
+          transportTitle: transports.title,
+          seq: legs.seq,
+          legCount: sql<number>`(select count(*)::int from legs l where l.transport_id = ${transports.id})`,
+          startName: legs.startName,
+          endName: legs.endName,
+          departAt: legs.departAt,
+          distanceM: legs.distanceM,
+          status: legs.status,
+        })
+        .from(legs)
+        .innerJoin(transports, eq(transports.id, legs.transportId))
+        .where(and(eq(legs.driverId, userId), ne(transports.status, 'cancelled')))
+        .orderBy(desc(legs.departAt))
+        .limit(100);
+      const last = totals?.lastDroveAt;
+      return {
+        legsDriven: totals?.legsDriven ?? 0,
+        metersDriven: totals?.metersDriven ?? 0,
+        transportsDriven: totals?.transportsDriven ?? 0,
+        lastDroveAt: last ? new Date(last).toISOString() : null,
+        legs: rows.map((r) => ({ ...r, departAt: r.departAt.toISOString() })),
+      };
+    });
   });
 
   app.put('/drivers/:userId', async (req) => {

@@ -87,10 +87,12 @@ export function OrgLayout() {
   }
 
   const canManage = org.data.role !== 'driver';
+  // A platform admin looking in has no profile here and nothing addressed to them.
+  const observer = org.data.observer;
   const items = [
     { to: base, label: 'Home', end: true },
-    ...(canManage ? [{ to: `${base}/drivers`, label: 'Drivers' }] : []),
-    { to: `${base}/profile`, label: 'My profile' },
+    ...(canManage ? [{ to: `${base}/drivers`, label: 'Drivers' }, { to: `${base}/animals`, label: 'Animals' }] : []),
+    ...(observer ? [] : [{ to: `${base}/profile`, label: 'My profile' }]),
     ...(canManage ? [{ to: `${base}/settings`, label: 'Settings' }] : []),
   ];
   const logout = async () => {
@@ -129,7 +131,7 @@ export function OrgLayout() {
               <img src="/favicon.svg" alt="" className="h-6 w-6 rounded-md ring-1 ring-white/30" />
             </Link>
             <ThemeToggle className="text-white/90 hover:bg-white/10" />
-            <Bell />
+            {!observer && <Bell />}
             {me.data.user.isPlatformAdmin && (
               <Link to="/admin" className="hidden rounded-lg px-2 py-1.5 text-sm text-white/85 hover:bg-white/10 sm:block">
                 Platform
@@ -146,6 +148,16 @@ export function OrgLayout() {
           </div>
         </div>
       </header>
+      {observer && (
+        <div className="no-print border-b border-amber-200 bg-amber-100 text-amber-800">
+          <p className="mx-auto max-w-5xl px-4 py-2 text-sm">
+            You are looking at {org.data.name} as platform admin. You can see everything here, but not change it.{' '}
+            <Link to="/admin" className="font-medium underline">
+              Back to all organizations
+            </Link>
+          </p>
+        </div>
+      )}
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-5 pb-24 sm:pb-8">
         <Outlet />
         <LegalLinks className="no-print mt-10 text-center" />

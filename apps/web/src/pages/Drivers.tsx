@@ -3,8 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { DriverForm, emptyDriver, fromDriver, toProfileBody } from '../components/DriverForm';
+import { DriverHistory } from '../components/DriverHistory';
 import { Badge, Button, Card, Checkbox, Empty, ErrorNote, Input, Modal, Notice, PageTitle, Spinner, Textarea } from '../components/ui';
 import { api, errorMessage, useOrg, useOrgPath } from '../lib/api';
+import { fmtDate } from '../lib/format';
 
 const SAMPLE = 'name,email,phone,address,vehicle,availability,max miles,crate capacity,notes';
 
@@ -158,6 +160,7 @@ export function Drivers() {
   const [importing, setImporting] = useState(false);
   const [inviting, setInviting] = useState(false);
   const [editing, setEditing] = useState<Driver | null>(null);
+  const [history, setHistory] = useState<Driver | null>(null);
   const [notice, setNotice] = useState('');
   const refresh = () => qc.invalidateQueries({ queryKey: ['drivers', slug] });
   const sms = org.data?.features.sms ?? false;
@@ -234,10 +237,16 @@ export function Drivers() {
               <div className="text-slate-500">
                 {[d.maxMiles && `up to ${d.maxMiles} mi`, d.vehicle, d.crateCapacity != null && `${d.crateCapacity} crates`, d.availability].filter(Boolean).join(' · ')}
               </div>
+              <div className="text-slate-500">
+                {d.legsDriven === 0 ? 'Has not driven a leg yet' : `${d.legsDriven} ${d.legsDriven === 1 ? 'leg' : 'legs'} driven${d.lastDroveAt ? ` · last on ${fmtDate(d.lastDroveAt)}` : ''}`}
+              </div>
             </dl>
             <div className="mt-3 flex gap-2">
               <Button small variant="secondary" onClick={() => setEditing(d)}>
                 Edit
+              </Button>
+              <Button small variant="secondary" onClick={() => setHistory(d)}>
+                History
               </Button>
               {d.memberStatus === 'invited' && (
                 <Button small variant="ghost" onClick={() => resend(d)}>
@@ -276,6 +285,11 @@ export function Drivers() {
               setEditing(null);
             }}
           />
+        </Modal>
+      )}
+      {history && (
+        <Modal title={`${history.name}: driving history`} onClose={() => setHistory(null)} wide>
+          <DriverHistory userId={history.userId} />
         </Modal>
       )}
       {inviting && <InviteDialog onClose={() => setInviting(false)} onDone={refresh} />}

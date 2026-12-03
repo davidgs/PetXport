@@ -103,6 +103,7 @@ export async function orgRoutes(app: FastifyInstance): Promise<void> {
       // The version in the address changes with each upload, so browsers can cache it for good.
       logoUrl: logo ? `/api/o/${c.org.slug}/logo?v=${logo.updatedAt.getTime()}` : null,
       role: c.role,
+      observer: c.observer,
       features: { ...features, vapidPublicKey: features.push ? env.vapidPublicKey : null },
     };
   });

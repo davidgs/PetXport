@@ -1,5 +1,8 @@
 import {
-  animalSchema,
+  MAX_LEG_PHOTOS,
+  MAX_LEG_PHOTO_BYTES,
+  legPhotoSchema,
+  addAnimalSchema,
   assignSchema,
   createTransportSchema,
   haversineM,
@@ -32,6 +35,7 @@ import { evictUser } from '../lib/hub.js';
 import {
   driverProfiles,
   legOffers,
+  legPhotos,
   legPositions,
   legs,
   memberships,
@@ -42,7 +46,8 @@ import {
   transports,
   users,
 } from '../db/schema.js';
-import { HttpError, badRequest, notFound, orgCtx, parse, photoPath, requireManage, type OrgCtx } from '../lib/http.js';
+import { HttpError, animalPhotoPath, badRequest, notFound, orgCtx, parse, photoPath, requireManage, type OrgCtx } from '../lib/http.js';
+import { sendPhoto, sniffImage } from './orgs.js';
 import { formatWhen, notify, notifyMany, scheduleReminders } from '../notify/index.js';
 import { getProvider, planRoute, planThrough, RoutingError, scheduleLegs, type PlannedLeg } from '../routing/index.js';
 
@@ -106,6 +111,21 @@ async function getLeg(tx: Tx, transportId: string, legId: string): Promise<LegRo
     .for('update');
   if (!leg) throw notFound('Leg not found.');
   return leg;
+}
+
+/** An animal is free to go on a transport when it has none, or the one it had was cancelled. */
+export const animalIsWaiting = sql`(${transportAnimals.transportId} is null or ${transportAnimals.transportId} in (select id from transports where status = 'cancelled'))`;
+
+/** Moves animals from the waiting list onto a transport. */
+async function attachAnimals(tx: Tx, c: OrgCtx, transportId: string, animalIds: string[]): Promise<void> {
+  const ids = [...new Set(animalIds)];
+  if (ids.length === 0) return;
+  const moved = await tx
+    .update(transportAnimals)
+    .set({ transportId })
+    .where(and(inArray(transportAnimals.id, ids), eq(transportAnimals.orgId, c.org.id), animalIsWaiting))
+    .returning({ id: transportAnimals.id });
+  if (moved.length !== ids.length) throw badRequest('One of those animals is already on another transport, or is no longer on the list. Reload and try again.');
 }
 
 function assertEditable(t: TransportRow): void {
@@ -327,6 +347,15 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
         .where(inArray(legOffers.legId, legIds))
         .orderBy(asc(legOffers.createdAt))
     : [];
+  // Handoff photos are for the people on the transport, like its chat.
+  const photoRows = crew
+    ? await tx
+        .select({ id: legPhotos.id, legId: legPhotos.legId, userId: legPhotos.userId, createdAt: legPhotos.createdAt, byName: users.name })
+        .from(legPhotos)
+        .leftJoin(users, eq(users.id, legPhotos.userId))
+        .where(eq(legPhotos.transportId, id))
+        .orderBy(asc(legPhotos.createdAt))
+    : [];
   const peopleIds = [...new Set([t.createdBy, ...legRows.map((l) => l.driverId), ...offerRows.map((o) => o.offer.userId)])].filter(
     (p): p is string => Boolean(p),
   );
@@ -364,6 +393,15 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
       status: l.status,
       driver: driver ? { userId: driver.id, name: driver.name, phone: crew ? driver.phone : null, photo: photoPath(c.org.slug, driver.id, driver.photoAt) } : null,
       myOffer: mine?.offer.status ?? null,
+      photos: photoRows
+        .filter((p) => p.legId === l.id)
+        .map((p) => ({
+          id: p.id,
+          url: `/api/o/${c.org.slug}/transports/${id}/legs/${l.id}/photos/${p.id}`,
+          byName: p.byName,
+          at: p.createdAt.toISOString(),
+          canRemove: c.canManage || p.userId === c.user.id,
+        })),
     };
     if (c.canManage) {
       leg.offers = offerRows
@@ -413,7 +451,7 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
     distanceM: t.distanceM,
     durationS: t.durationS,
     notes: t.notes,
-    animals: animals.map((a) => ({ id: a.id, name: a.name, species: a.species, breed: a.breed, size: a.size, notes: a.notes })),
+    animals: animals.map((a) => ({ id: a.id, name: a.name, photo: animalPhotoPath(c.org.slug, a.id, a.photoUpdatedAt), species: a.species, breed: a.breed, size: a.size, notes: a.notes })),
     legs: outLegs,
     coordinators: creator ? [{ userId: creator.id, name: creator.name, phone: crew ? creator.phone : null, photo: photoPath(c.org.slug, creator.id, creator.photoAt) }] : [],
     viewer: { canManage: c.canManage, isCrew: crew, userId: c.user.id },
@@ -537,7 +575,9 @@ export async function transportRoutes(app: FastifyInstance): Promise<void> {
     const input = parse(createTransportSchema, req.body);
     // Routing can take a while, so it happens before the database transaction opens.
     const planned = await routed(() =>
-      planRoute(getProvider(), input.origin, input.destination, { miles: c.org.legTargetMiles, minutes: c.org.legTargetMinutes }),
+      input.handoffs
+        ? planThrough(getProvider(), input.origin, input.destination, input.handoffs)
+        : planRoute(getProvider(), input.origin, input.destination, { miles: c.org.legTargetMiles, minutes: c.org.legTargetMinutes }),
     );
     return c.db(async (tx) => {
       const [t] = await tx
@@ -558,9 +598,11 @@ export async function transportRoutes(app: FastifyInstance): Promise<void> {
         })
         .returning();
       await insertLegs(tx, c, t!, planned);
+      if (input.animals.length + new Set(input.animalIds).size > 50) throw badRequest('A transport can list at most 50 animals.');
       if (input.animals.length > 0) {
         await tx.insert(transportAnimals).values(input.animals.map((a) => ({ ...a, orgId: c.org.id, transportId: t!.id })));
       }
+      await attachAnimals(tx, c, t!.id, input.animalIds);
       return { id: t!.id };
     });
   });
@@ -732,11 +774,15 @@ export async function transportRoutes(app: FastifyInstance): Promise<void> {
     const c = orgCtx(req);
     requireManage(c);
     const { id } = req.params as { id: string };
-    const input = parse(animalSchema, req.body);
+    const input = parse(addAnimalSchema, req.body);
     return c.db(async (tx) => {
       assertEditable(await getTransport(tx, c, id));
       const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(transportAnimals).where(eq(transportAnimals.transportId, id));
       if (n >= 50) throw badRequest('A transport can list at most 50 animals.');
+      if ('animalId' in input) {
+        await attachAnimals(tx, c, id, [input.animalId]);
+        return { id: input.animalId };
+      }
       const [a] = await tx.insert(transportAnimals).values({ ...input, orgId: c.org.id, transportId: id }).returning({ id: transportAnimals.id });
       return { id: a!.id };
     });
@@ -746,7 +792,77 @@ export async function transportRoutes(app: FastifyInstance): Promise<void> {
     const c = orgCtx(req);
     requireManage(c);
     const { id, animalId } = req.params as { id: string; animalId: string };
-    await c.db((tx) => tx.delete(transportAnimals).where(and(eq(transportAnimals.id, animalId), eq(transportAnimals.transportId, id))));
+    // Taken off the transport, not off the organization's list: the animal goes back to waiting.
+    await c.db(async (tx) => {
+      assertEditable(await getTransport(tx, c, id));
+      await tx.update(transportAnimals).set({ transportId: null }).where(and(eq(transportAnimals.id, animalId), eq(transportAnimals.transportId, id)));
+    });
+    return { ok: true };
+  });
+
+  // ----- handoff photos -----
+
+  app.get('/transports/:id/legs/:legId/photos/:photoId', async (req, reply) => {
+    const c = orgCtx(req);
+    const { id, legId, photoId } = req.params as { id: string; legId: string; photoId: string };
+    const photo = await c.db(async (tx) => {
+      if (!(await isCrew(tx, c, id))) return null;
+      const [row] = await tx
+        .select()
+        .from(legPhotos)
+        .where(and(eq(legPhotos.id, photoId), eq(legPhotos.legId, legId), eq(legPhotos.transportId, id)));
+      return row ?? null;
+    });
+    if (!photo) throw notFound();
+    return sendPhoto(reply, photo);
+  });
+
+  /** The leg's driver adds photos once they have the animals; a coordinator can at any time. */
+  app.post('/transports/:id/legs/:legId/photos', { config: { rateLimit: { max: env.isTest ? 100_000 : 20, timeWindow: '1 minute' } } }, async (req) => {
+    const c = orgCtx(req);
+    const { id, legId } = req.params as { id: string; legId: string };
+    const data = Buffer.from(parse(legPhotoSchema, req.body).data, 'base64');
+    if (data.length > MAX_LEG_PHOTO_BYTES) throw badRequest('That photo is too large.');
+    const contentType = sniffImage(data);
+    if (!contentType) throw badRequest('That file is not a picture we can use. Try a JPEG or PNG.');
+    return c.db(async (tx) => {
+      const t = await getTransport(tx, c, id);
+      const leg = await getLeg(tx, id, legId);
+      if (!c.canManage) {
+        if (leg.driverId !== c.user.id) throw notFound('Leg not found.');
+        if (t.status === 'cancelled') throw badRequest('This transport was cancelled.');
+        if (leg.status !== 'in_progress' && leg.status !== 'done') throw badRequest('You can add photos once you have started your leg.');
+      }
+      const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(legPhotos).where(eq(legPhotos.legId, legId));
+      if (n >= MAX_LEG_PHOTOS) throw badRequest(`A leg can have at most ${MAX_LEG_PHOTOS} photos. Remove one first.`);
+      const [row] = await tx.insert(legPhotos).values({ orgId: c.org.id, transportId: id, legId, userId: c.user.id, contentType, data }).returning({ id: legPhotos.id });
+      // The transport's coordinator hears about it, once for a run of photos rather than once each.
+      if (t.createdBy && t.createdBy !== c.user.id) {
+        await notify(tx, {
+          orgId: c.org.id,
+          userId: t.createdBy,
+          kind: 'leg_photo',
+          title: `${c.user.name} added a photo to leg ${leg.seq} of "${t.title}"`,
+          body: `${c.user.name} added a photo to leg ${leg.seq} of "${t.title}" (${leg.startName} to ${leg.endName}). Open the transport to see it.`,
+          url: transportUrl(c, id),
+          dedupeMinutes: 10,
+        });
+      }
+      return { id: row!.id };
+    });
+  });
+
+  app.delete('/transports/:id/legs/:legId/photos/:photoId', async (req) => {
+    const c = orgCtx(req);
+    const { id, legId, photoId } = req.params as { id: string; legId: string; photoId: string };
+    await c.db(async (tx) => {
+      const mine = c.canManage ? undefined : eq(legPhotos.userId, c.user.id);
+      const gone = await tx
+        .delete(legPhotos)
+        .where(and(eq(legPhotos.id, photoId), eq(legPhotos.legId, legId), eq(legPhotos.transportId, id), mine))
+        .returning({ id: legPhotos.id });
+      if (gone.length === 0) throw notFound('Photo not found.');
+    });
     return { ok: true };
   });
 

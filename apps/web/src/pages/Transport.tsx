@@ -1,4 +1,7 @@
 import {
+  MAX_LEG_PHOTOS,
+  type LegPhoto,
+  type ListedAnimal,
   ANIMAL_SIZE_LABELS,
   formatDuration,
   formatMiles,
@@ -12,7 +15,9 @@ import {
 } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
+import { AnimalForm } from '../components/AnimalForm';
+import { AnimalPicture, uploadAnimalPicture } from '../components/AnimalPicture';
 import { Avatar } from '../components/Avatar';
 import { Chat } from '../components/Chat';
 import { HandoffPicker } from '../components/HandoffPicker';
@@ -20,6 +25,7 @@ import { RouteMap } from '../components/RouteMap';
 import { Badge, Button, Card, Checkbox, ErrorNote, Field, Input, Modal, Notice, Select, Spinner, StatusBadge, Textarea } from '../components/ui';
 import { api, errorMessage, useOrgPath } from '../lib/api';
 import { fmtDate, fmtDateTime, fmtTime, mapsLinks, relativeTime, toLocalInput } from '../lib/format';
+import { prepareSnapshot } from '../lib/photo';
 import { useShareLocation } from '../lib/shareLocation';
 
 type Act = (fn: () => Promise<unknown>, confirmText?: string) => Promise<void>;
@@ -146,6 +152,77 @@ function ShareLocation({ legId, legUrl }: { legId: string; legUrl: string }) {
         </>
       )}
       {share.error && <p className="mt-2 text-rose-700">{share.error}</p>}
+    </div>
+  );
+}
+
+/** Photos taken on a leg: proof of a safe handoff, and a nice thing for the rescue to have. */
+function LegPhotos({ leg, legUrl, act, canAdd }: { leg: Leg; legUrl: string; act: Act; canAdd: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<LegPhoto | null>(null);
+  const full = leg.photos.length >= MAX_LEG_PHOTOS;
+  if (leg.photos.length === 0 && !canAdd) return null;
+  const upload = async (file: File) => {
+    setBusy(true);
+    try {
+      await act(async () => api(`${legUrl}/photos`, { body: { data: await prepareSnapshot(file) } }));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3">
+      {leg.photos.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {leg.photos.map((p) => (
+            <li key={p.id}>
+              <button type="button" onClick={() => setViewing(p)} aria-label={`Show the photo${p.byName ? ` from ${p.byName}` : ''} larger`}>
+                <img src={p.url} alt={`Photo from leg ${leg.seq}`} loading="lazy" className="h-20 w-20 rounded-lg bg-slate-100 object-cover ring-1 ring-slate-200" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAdd && !full && (
+        <label className={`no-print mt-2 inline-flex cursor-pointer items-center rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-slate-800 ring-1 ring-inset ring-slate-300 hover:bg-slate-50 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+          {busy ? 'Sending the photo…' : leg.photos.length ? 'Add another photo' : 'Add a handoff photo'}
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            disabled={busy}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) void upload(file);
+            }}
+          />
+        </label>
+      )}
+      {viewing && (
+        <Modal title={`Leg ${leg.seq} photo`} onClose={() => setViewing(null)} wide>
+          <img src={viewing.url} alt={`Photo from leg ${leg.seq}`} className="mx-auto max-h-[70vh] w-auto max-w-full rounded-lg" />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <span>
+              {viewing.byName ? `From ${viewing.byName} · ` : ''}
+              {fmtDateTime(viewing.at)}
+            </span>
+            {viewing.canRemove && (
+              <Button
+                small
+                variant="danger"
+                onClick={() => {
+                  const photo = viewing;
+                  setViewing(null);
+                  void act(() => api(`${legUrl}/photos/${photo.id}`, { method: 'DELETE' }), 'Remove this photo? This cannot be undone.');
+                }}
+              >
+                Remove photo
+              </Button>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -279,6 +356,14 @@ function LegCard({
           </p>
         )}
         {mine && leg.status === 'in_progress' && <ShareLocation legId={leg.id} legUrl={legUrl} />}
+        {viewer.isCrew && (
+          <LegPhotos
+            leg={leg}
+            legUrl={legUrl}
+            act={act}
+            canAdd={t.status !== 'cancelled' && (viewer.canManage || (mine && (leg.status === 'in_progress' || leg.status === 'done')))}
+          />
+        )}
 
         {/* Driver actions */}
         {live && (
@@ -424,9 +509,51 @@ function LegCard({
   );
 }
 
+/** Puts one more animal on a transport: one that is waiting on the rescue's list, or a new one. */
+function AddAnimal({ transportId, onClose, onDone }: { transportId: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const { slug, apiBase } = useOrgPath();
+  const qc = useQueryClient();
+  const listed = useQuery({ queryKey: ['animals', slug], queryFn: () => api<ListedAnimal[]>(`${apiBase}/animals`) });
+  const waiting = (listed.data ?? []).filter((a) => a.state === 'waiting');
+  const [error, setError] = useState('');
+  const add = async (body: unknown, picture?: File | null) => {
+    const { id } = await api<{ id: string }>(`${apiBase}/transports/${transportId}/animals`, { body });
+    if (picture) await uploadAnimalPicture(apiBase, id, picture).catch(() => undefined);
+    await qc.invalidateQueries({ queryKey: ['animals', slug] });
+    await onDone();
+  };
+  return (
+    <Modal title="Add an animal" onClose={onClose} wide>
+      <div className="space-y-4">
+        {waiting.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">Waiting for a transport</p>
+            <ul className="divide-y divide-slate-100">
+              {waiting.map((a) => (
+                <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+                  <span>
+                    <span className="font-medium">{a.name}</span>
+                    <span className="text-slate-500"> · {[a.species, a.breed, ANIMAL_SIZE_LABELS[a.size]].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  <Button small variant="secondary" onClick={() => add({ animalId: a.id }).catch((err) => setError(errorMessage(err)))}>
+                    Add
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            <ErrorNote error={error} />
+            <p className="text-sm font-medium">Or someone new</p>
+          </div>
+        )}
+        <AnimalForm submitLabel="Add to this transport" onCancel={onClose} onSubmit={add} />
+      </div>
+    </Modal>
+  );
+}
+
 export function Transport() {
   const { id = '' } = useParams();
-  const { slug, apiBase } = useOrgPath();
+  const { slug, apiBase, base } = useOrgPath();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'chat' ? 'chat' : 'plan';
@@ -462,6 +589,8 @@ export function Transport() {
   const [requesting, setRequesting] = useState(false);
   const [editingHandoff, setEditingHandoff] = useState<number | null>(null);
   const [editingTime, setEditingTime] = useState<string | null>(null);
+  const [addingAnimal, setAddingAnimal] = useState(false);
+  const [viewing, setViewing] = useState<{ url: string; caption: string } | null>(null);
 
   const refresh = () =>
     Promise.all([
@@ -527,6 +656,11 @@ export function Transport() {
               <Button variant="secondary" onClick={() => window.print()}>
                 Print itinerary
               </Button>
+              {!live && (
+                <Link to={`${base}/transports/new?from=${id}`}>
+                  <Button>Plan another like this</Button>
+                </Link>
+              )}
               {live && (
                 <Button
                   variant="danger"
@@ -605,7 +739,14 @@ export function Transport() {
               <ul className="space-y-2">
                 {t.animals.map((a) => (
                   <li key={a.id} className="flex items-start justify-between gap-2 text-sm">
-                    <div>
+                    {a.photo ? (
+                      <button type="button" className="shrink-0" onClick={() => setViewing({ url: a.photo!, caption: a.name })} aria-label={`Show the picture of ${a.name} larger`}>
+                        <AnimalPicture name={a.name} photo={a.photo} />
+                      </button>
+                    ) : (
+                      <AnimalPicture name={a.name} photo={null} />
+                    )}
+                    <div className="min-w-0 flex-1">
                       <span className="font-medium">{a.name}</span>
                       <span className="text-slate-500">
                         {' '}
@@ -617,7 +758,15 @@ export function Transport() {
                       <button
                         type="button"
                         className="no-print text-xs text-slate-400 hover:text-rose-600"
-                        onClick={() => act(() => api(`${apiBase}/transports/${id}/animals/${a.id}`, { method: 'DELETE' }), `Remove ${a.name} from this transport?`)}
+                        onClick={() =>
+                          act(
+                            async () => {
+                              await api(`${apiBase}/transports/${id}/animals/${a.id}`, { method: 'DELETE' });
+                              await qc.invalidateQueries({ queryKey: ['animals', slug] });
+                            },
+                            `Take ${a.name} off this transport? They stay on your Animals list, waiting for another one.`,
+                          )
+                        }
                       >
                         Remove
                       </button>
@@ -625,6 +774,11 @@ export function Transport() {
                   </li>
                 ))}
               </ul>
+              {canManage && live && (
+                <Button small variant="secondary" className="no-print mt-3" onClick={() => setAddingAnimal(true)}>
+                  Add an animal
+                </Button>
+              )}
               {t.notes && (
                 <>
                   <h2 className="mb-1 mt-4 font-semibold">Notes for drivers</h2>
@@ -687,6 +841,21 @@ export function Transport() {
             await api(`${apiBase}/transports/${id}/replan`, { body: { handoffs: h } });
             setEditingHandoff(null);
             await refresh();
+          }}
+        />
+      )}
+      {viewing && (
+        <Modal title={viewing.caption} onClose={() => setViewing(null)} wide>
+          <img src={viewing.url} alt={viewing.caption} className="mx-auto max-h-[75vh] w-auto max-w-full rounded-lg" />
+        </Modal>
+      )}
+      {addingAnimal && (
+        <AddAnimal
+          transportId={id}
+          onClose={() => setAddingAnimal(false)}
+          onDone={async () => {
+            await refresh();
+            setAddingAnimal(false);
           }}
         />
       )}

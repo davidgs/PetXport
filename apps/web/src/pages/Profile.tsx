@@ -3,6 +3,7 @@ import type { Driver } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import { DriverHistory } from '../components/DriverHistory';
 import { DriverForm, emptyDriver, fromDriver, toProfileBody } from '../components/DriverForm';
 import { Button, Card, ErrorNote, Notice, PageTitle, Spinner } from '../components/ui';
 import { ThemePicker } from '../components/ThemeToggle';
@@ -163,6 +164,10 @@ export function Profile() {
             }}
           />
         </div>
+      </Card>
+      <Card className="space-y-3">
+        <h2 className="font-semibold">My driving history</h2>
+        <DriverHistory userId={userId} own />
       </Card>
     </div>
   );

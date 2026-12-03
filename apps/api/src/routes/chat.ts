@@ -106,10 +106,12 @@ export async function chatRoutes(app: FastifyInstance): Promise<void> {
         .where(eq(messages.transportId, id))
         .orderBy(desc(messages.createdAt))
         .limit(200);
-      await tx
-        .insert(messageReads)
-        .values({ orgId: c.org.id, transportId: id, userId: c.user.id })
-        .onConflictDoUpdate({ target: [messageReads.transportId, messageReads.userId], set: { lastReadAt: new Date() } });
+      if (!c.observer) {
+        await tx
+          .insert(messageReads)
+          .values({ orgId: c.org.id, transportId: id, userId: c.user.id })
+          .onConflictDoUpdate({ target: [messageReads.transportId, messageReads.userId], set: { lastReadAt: new Date() } });
+      }
       return rows.reverse().map((r) => toChatMessage(r.m, r.userName, photoPath(r.slug, r.m.userId, r.photoAt)));
     });
   });
@@ -199,14 +201,16 @@ export async function chatSocket(app: FastifyInstance): Promise<void> {
           const msg = JSON.parse(String(raw)) as { type?: string; slug?: string; transportId?: string };
           if (msg.type !== 'subscribe' || !msg.slug || !msg.transportId) return;
           const [org] = await globalDb.select().from(organizations).where(eq(organizations.slug, msg.slug));
-          if (!org || org.disabledAt) return;
+          if (!org || (org.disabledAt && !user.isPlatformAdmin)) return;
           const allowed = await withOrg(org.id, user.id, async (tx) => {
             const [m] = await tx
               .select({ role: memberships.role })
               .from(memberships)
               .where(and(eq(memberships.orgId, org.id), eq(memberships.userId, user.id), eq(memberships.status, 'active')));
-            if (!m) return false;
-            const c = { user, org, role: m.role, canManage: m.role !== 'driver' } as OrgCtx;
+            // A platform admin can watch any chat, as they can read any organization.
+            if (!m && !user.isPlatformAdmin) return false;
+            const role = m?.role ?? 'admin';
+            const c = { user, org, role, canManage: role !== 'driver' } as OrgCtx;
             return isCrew(tx, c, msg.transportId!);
           });
           if (!allowed) return;

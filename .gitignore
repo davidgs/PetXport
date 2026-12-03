@@ -11,3 +11,6 @@ deploy/certs/
 
 # Server-wide mail DNS notes; not part of the app
 deploy/mail-dns-records.md
+
+# Original pictures the demo crops were made from; kept off the public repository.
+demo-pix/

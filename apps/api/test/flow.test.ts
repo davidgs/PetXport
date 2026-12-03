@@ -290,6 +290,116 @@ describe('planning a transport from request to completion', () => {
     }
     const list = await cora.ok('GET', `${O}/transports`);
     expect(list[0]).toMatchObject({ status: 'completed', legCount: 5, filledCount: 5, animalCount: 2 });
+
+    // Each driver's finished leg is in their history, for them and for coordinators.
+    const meId = (await drivers[0]!.agent.ok('GET', '/api/me')).user.id;
+    const mine = await drivers[0]!.agent.ok('GET', `${O}/drivers/${meId}/history`);
+    expect(mine).toMatchObject({ legsDriven: 1, transportsDriven: 1, legs: [{ transportId, seq: 1, legCount: 5, status: 'done' }] });
+    expect(mine.metersDriven).toBe(legs[0].distanceM);
+    expect(mine.lastDroveAt).toBeTruthy();
+    expect(await cora.ok('GET', `${O}/drivers/${meId}/history`)).toEqual(mine);
+    expect((await drivers[1]!.agent.req('GET', `${O}/drivers/${meId}/history`)).status).toBe(403);
+    const roster = await cora.ok('GET', `${O}/drivers`);
+    expect(roster.find((d: any) => d.userId === meId)).toMatchObject({ legsDriven: 1 });
+    expect(roster.find((d: any) => d.name === 'Bea Bystander')).toMatchObject({ legsDriven: 0, lastDroveAt: null });
+
+    // "Plan another like this": the same handoff points, new date, no drivers and no animals carried over.
+    const past = await cora.ok('GET', `${O}/transports/${transportId}`);
+    const handoffs = past.legs.slice(0, -1).map((l: any) => l.end);
+    const again = await cora.ok('POST', `${O}/transports`, {
+      title: past.title,
+      origin: past.origin,
+      destination: past.destination,
+      departAt: new Date(Date.now() + 14 * 86400_000).toISOString(),
+      handoffs,
+    });
+    const copy = await cora.ok('GET', `${O}/transports/${again.id}`);
+    expect(copy).toMatchObject({ status: 'draft', animals: [] });
+    expect(copy.legs.map((l: any) => l.end.name)).toEqual(past.legs.map((l: any) => l.end.name));
+    expect(copy.legs.every((l: any) => l.driver === null && l.status === 'open')).toBe(true);
+
+    // Handoff photos: from the leg's own driver (or a coordinator), seen by the people on the transport only.
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    const leg1Photos = `${O}/transports/${transportId}/legs/${legs[0].id}/photos`;
+    outbox.length = 0;
+    const { id: photoId } = await drivers[0]!.agent.ok('POST', leg1Photos, { data: png });
+    // The coordinator is told, once for photos sent close together.
+    await drivers[0]!.agent.ok('POST', leg1Photos, { data: png });
+    await drainJobs();
+    const told = outbox.filter((e) => e.subject.includes('added a photo to leg 1'));
+    expect(told).toHaveLength(1);
+    expect(told[0]!.to).toBe('cora@happytails.example');
+    const second = (await cora.ok('GET', `${O}/transports/${transportId}`)).legs[0].photos[1].id;
+    await cora.ok('DELETE', `${leg1Photos}/${second}`);
+    expect((await drivers[1]!.agent.req('POST', leg1Photos, { data: png })).status).toBe(404);
+    expect((await drivers[0]!.agent.req('POST', leg1Photos, { data: Buffer.from('not a picture at all').toString('base64') })).status).toBe(400);
+    const withPhoto = await drivers[1]!.agent.ok('GET', `${O}/transports/${transportId}`);
+    expect(withPhoto.legs[0].photos).toMatchObject([{ id: photoId, canRemove: false }]);
+    expect((await drivers[1]!.agent.req('GET', withPhoto.legs[0].photos[0].url)).status).toBe(200);
+    expect((await bystander.agent.req('GET', withPhoto.legs[0].photos[0].url)).status).toBe(404);
+    expect((await drivers[1]!.agent.req('DELETE', `${leg1Photos}/${photoId}`)).status).toBe(404);
+    await cora.ok('POST', leg1Photos, { data: png });
+    expect((await cora.ok('GET', `${O}/transports/${transportId}`)).legs[0].photos).toHaveLength(2);
+    await drivers[0]!.agent.ok('DELETE', `${leg1Photos}/${photoId}`);
+    expect((await cora.ok('GET', `${O}/transports/${transportId}`)).legs[0].photos).toHaveLength(1);
+    // A driver cannot add photos to a leg they have not started.
+    const draftLegs = (await cora.ok('GET', `${O}/transports/${again.id}`)).legs;
+    await cora.ok('POST', `${O}/transports/${again.id}/legs/${draftLegs[0].id}/assign`, { userId: meId });
+    expect((await drivers[0]!.agent.req('POST', `${O}/transports/${again.id}/legs/${draftLegs[0].id}/photos`, { data: png })).status).toBe(400);
+
+    // The rescue's list of animals: the two that travelled are kept as moved.
+    let animals = await cora.ok('GET', `${O}/animals`);
+    expect(animals.filter((a: any) => a.state === 'moved')).toHaveLength(2);
+    expect(animals.find((a: any) => a.state === 'moved').transport).toMatchObject({ id: transportId, status: 'completed' });
+    expect((await cora.req('DELETE', `${O}/animals/${animals[0].id}`)).status).toBe(400);
+    expect((await cora.req('DELETE', `${O}/transports/${transportId}/animals/${animals[0].id}`)).status).toBe(400);
+    expect((await drivers[0]!.agent.req('GET', `${O}/animals`)).status).toBe(403);
+
+    // An animal can be listed before there is a transport for it, then put on one.
+    const { id: pepperId } = await cora.ok('POST', `${O}/animals`, { name: 'Pepper', breed: 'Beagle', size: 'small' });
+    const { id: ottoId } = await cora.ok('POST', `${O}/animals`, { name: 'Otto', size: 'large' });
+    await cora.ok('PUT', `${O}/animals/${ottoId}`, { name: 'Otto', breed: 'Lab mix', size: 'large', notes: 'Shy with men' });
+    animals = await cora.ok('GET', `${O}/animals`);
+    expect(animals.find((a: any) => a.id === ottoId)).toMatchObject({ state: 'waiting', transport: null, breed: 'Lab mix', photo: null });
+    // A picture of the animal: coordinators set it, anyone in the rescue can see it.
+    expect((await drivers[0]!.agent.req('PUT', `${O}/animals/${ottoId}/photo`, { data: png })).status).toBe(403);
+    await cora.ok('PUT', `${O}/animals/${ottoId}/photo`, { data: png });
+    const ottoPhoto = (await cora.ok('GET', `${O}/animals`)).find((a: any) => a.id === ottoId).photo;
+    expect(ottoPhoto).toContain(`/animals/${ottoId}/photo?v=`);
+    expect((await drivers[0]!.agent.req('GET', ottoPhoto)).status).toBe(200);
+    await cora.ok('DELETE', `${O}/animals/${ottoId}/photo`);
+    expect((await cora.req('GET', ottoPhoto)).status).toBe(404);
+    await cora.ok('PUT', `${O}/animals/${ottoId}/photo`, { data: png });
+    await cora.ok('POST', `${O}/transports/${again.id}/animals`, { animalId: pepperId });
+    await cora.ok('POST', `${O}/transports/${again.id}/animals`, { name: 'Walk-in Wanda' });
+    // Already on a transport: not free for another, and not removable from the list.
+    expect((await cora.req('POST', `${O}/transports/${again.id}/animals`, { animalId: pepperId })).status).toBe(400);
+    expect((await cora.req('DELETE', `${O}/animals/${pepperId}`)).status).toBe(400);
+    expect((await cora.ok('GET', `${O}/transports/${again.id}`)).animals.map((a: any) => a.name).sort()).toEqual(['Pepper', 'Walk-in Wanda']);
+    animals = await cora.ok('GET', `${O}/animals`);
+    expect(animals.find((a: any) => a.id === pepperId)).toMatchObject({ state: 'planned', transport: { id: again.id } });
+    // Taken off the transport, she waits again rather than disappearing.
+    await cora.ok('DELETE', `${O}/transports/${again.id}/animals/${pepperId}`);
+    expect((await cora.ok('GET', `${O}/animals`)).find((a: any) => a.id === pepperId).state).toBe('waiting');
+
+    // A new transport can start with waiting animals; cancelling it sends them back to waiting.
+    const third = await cora.ok('POST', `${O}/transports`, {
+      title: 'Pepper and Otto north',
+      origin: past.origin,
+      destination: past.destination,
+      departAt: new Date(Date.now() + 21 * 86400_000).toISOString(),
+      handoffs,
+      animalIds: [pepperId, ottoId],
+    });
+    expect((await cora.ok('GET', `${O}/transports/${third.id}`)).animals).toHaveLength(2);
+    expect((await cora.req('POST', `${O}/transports`, { title: 'Twice', origin: past.origin, destination: past.destination, departAt: new Date(Date.now() + 22 * 86400_000).toISOString(), handoffs, animalIds: [ottoId] })).status).toBe(400);
+    await cora.ok('POST', `${O}/transports/${third.id}/cancel`, {});
+    animals = await cora.ok('GET', `${O}/animals`);
+    expect(animals.find((a: any) => a.id === ottoId)).toMatchObject({ state: 'waiting', transport: null });
+    await cora.ok('DELETE', `${O}/animals/${ottoId}`);
+    expect((await cora.ok('GET', `${O}/animals`)).some((a: any) => a.id === ottoId)).toBe(false);
+
+    await cora.ok('POST', `${O}/transports/${again.id}/cancel`, {});
     expect((await cora.req('PATCH', `${O}/transports/${transportId}`, { title: 'x' })).status).toBe(400);
   });
 });
@@ -375,16 +485,22 @@ describe('invitations', () => {
 
     let [org] = await root.ok('GET', '/api/admin/orgs');
     expect(org).toMatchObject({ name: 'Second Chance Dogs', suspended: false, memberCount: 1, admins: [{ email: 'gail@secondchance.example', status: 'invited' }] });
-    // The platform admin created it but is not a member, so cannot look inside.
-    expect((await root.req('GET', '/api/o/second-chance')).status).toBe(404);
-    expect((await root.req('GET', '/api/o/second-chance/drivers')).status).toBe(404);
+    // The platform admin created it and is not a member, but can look inside without changing anything.
+    expect(await root.ok('GET', '/api/o/second-chance')).toMatchObject({ role: 'admin', observer: true });
+    expect(await root.ok('GET', '/api/o/second-chance/drivers')).toEqual([]);
+    expect((await root.req('PATCH', '/api/o/second-chance', { name: 'Taken Over' })).status).toBe(403);
+    expect((await root.req('POST', '/api/o/second-chance/drivers', { name: 'Planted', email: 'planted@example.org' })).status).toBe(403);
+    expect((await root.ok('GET', '/api/me')).orgs).toEqual([]);
 
     const app = await getApp();
     const gail = new Agent(app);
     const token = inviteToken('gail@secondchance.example');
     expect(await gail.ok('GET', `/api/invites/${token}`)).toMatchObject({ orgName: 'Second Chance Dogs', role: 'admin', needsPassword: true });
     expect(await gail.ok('POST', `/api/invites/${token}/accept`, { name: 'Gail Garcia', password: 'correct horse battery', phone: '(919) 555-0100' })).toEqual({ slug: 'second-chance', role: 'admin', loginRequired: false });
-    expect(await gail.ok('GET', '/api/o/second-chance')).toMatchObject({ role: 'admin', name: 'Second Chance Dogs' });
+    expect(await gail.ok('GET', '/api/o/second-chance')).toMatchObject({ role: 'admin', observer: false, name: 'Second Chance Dogs' });
+    // An ordinary account still cannot find it.
+    const nosy = await signup('Nora Nosy', 'nora@elsewhere.example');
+    expect((await nosy.req('GET', '/api/o/second-chance')).status).toBe(404);
     [org] = await root.ok('GET', '/api/admin/orgs');
     expect(org.admins[0].status).toBe('active');
     expect((await root.req('POST', `/api/admin/orgs/${org.id}/invite`, {})).status).toBe(400);
@@ -475,6 +591,8 @@ describe('invitations', () => {
     await root.ok('PATCH', `/api/admin/orgs/${org.id}`, { suspended: true });
     expect((await gail.req('GET', '/api/o/second-chance')).status).toBe(404);
     expect((await gail.ok('GET', '/api/me')).orgs).toEqual([]);
+    // The platform admin can still look at what was suspended.
+    expect(await root.ok('GET', '/api/o/second-chance/drivers')).toHaveLength(3);
     await root.ok('PATCH', `/api/admin/orgs/${org.id}`, { suspended: false });
     expect(await gail.ok('GET', '/api/o/second-chance/drivers')).toHaveLength(3);
     expect((await root.ok('GET', '/api/admin/orgs'))[0]).toMatchObject({ suspended: false, driverCount: 3, memberCount: 3 });
