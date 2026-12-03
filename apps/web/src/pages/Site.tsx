@@ -229,6 +229,15 @@ export function Landing() {
           <FeatureCard icon="chat" title="One chat per transport">
             Coordinators and that day's drivers talk in one place, live, instead of across separate text threads.
           </FeatureCard>
+          <FeatureCard icon="pin" title="See how the trip is going">
+            Drivers can share where they are while they have the animal, and add photos at each hand-off.
+          </FeatureCard>
+          <FeatureCard icon="people" title="A record of every animal">
+            List animals with their pictures before a transport is planned, and keep a count of every one you have moved.
+          </FeatureCard>
+          <FeatureCard icon="route" title="Run it again">
+            Start a new transport from one you have already run, with the same route and hand-off places.
+          </FeatureCard>
         </div>
         <p className="mt-6 text-sm">
           <Link to="/features" className={textLink}>
@@ -248,6 +257,7 @@ export function Landing() {
                 <li>• See at a glance which legs still need a driver.</li>
                 <li>• Move a hand-off and the schedule recalculates itself.</li>
                 <li>• Print the finished itinerary, or let everyone read it on their phone.</li>
+                <li>• Keep a record of every animal you have moved and every leg each volunteer has driven.</li>
               </ul>
               <p className="mt-4 text-sm">
                 <Link to="/how-it-works#coordinators" className={textLink}>
@@ -262,6 +272,7 @@ export function Landing() {
                 <li>• Nothing to install: it works in the browser on any phone, and can be added to your home screen.</li>
                 <li>• Offer to take a leg with one tap.</li>
                 <li>• See your leg on a map and open it in Google Maps or Apple Maps for directions.</li>
+                <li>• Send a photo at the hand-off, so everyone knows the animal is safely on its way.</li>
                 <li>• Pause requests whenever you are not available.</li>
               </ul>
               <p className="mt-4 text-sm">
@@ -332,7 +343,7 @@ export function Features() {
           ['Your own leg length', 'Legs aim for 100 miles or two hours by default. Each rescue can set its own length and how long to allow for each hand-off.'],
           ['A schedule that keeps up', 'Every leg gets a leaving and arriving time. Change the start time or move a hand-off and the rest is recalculated.'],
           ['Hand-off places you choose', 'Each hand-off starts at a sensible point on the route. Zoom in and pick a real gas station, rest area, hotel, restaurant or shopping center instead.'],
-          ['Who is travelling', 'Record each animal on the transport: name, breed, size and notes the drivers should know.'],
+          ['Who is travelling', 'Choose animals from your list or add new ones, each with a picture, breed, size and notes the drivers should know. Add or take off an animal until the transport is finished.'],
           ['Notes for drivers', 'Add instructions that everyone on the transport sees with their itinerary.'],
         ]}
       />
@@ -348,6 +359,8 @@ export function Features() {
           ['Requests and offers', 'Send a request to the drivers you choose. They offer to take a leg with one tap, and you confirm one. You can also assign a driver directly.'],
           ['Drivers stay in control', 'A volunteer can pause requests without leaving the team, and withdraw an offer if their plans change.'],
           ['Coordinator notes', 'Keep private notes about a driver that only coordinators can see.'],
+          ['Faces to look for', 'Volunteers can add a picture of themselves, shown to the people they will meet at a hand-off.'],
+          ['Driving history', 'See how many legs each volunteer has driven and when they last drove, so you can share requests fairly and thank the people who turn up.'],
         ]}
       />
 
@@ -357,11 +370,25 @@ export function Features() {
         title="Everyone knows where to be"
         items={[
           ['A personal itinerary', 'Each driver sees their leg, who they receive the animal from and who they hand off to, with times, places and phone numbers.'],
-          ['The route on a map', 'The whole trip is drawn on a map with the hand-offs numbered. Drivers can show their own position on it.'],
+          ['The route on a map', 'The whole trip is drawn on a map with the hand-offs numbered.'],
+          ['Where the animal is', 'A driver who has the animal can share their location. The coordinator and the other drivers see it on the map until the hand-off, when it is deleted.'],
+          ['Hand-off photos', 'Drivers add photos from their leg, such as the animal settled in the next car. The coordinator is told, and everyone on the transport can see them.'],
           ['Turn-by-turn directions', 'One tap opens a leg in Google Maps or Apple Maps.'],
           ['Progress as it happens', 'Drivers mark when they are on the road and when their leg is done, so the coordinator can follow the relay.'],
           ['One chat per transport', 'Coordinators and that transport\'s drivers share a live conversation, with unread counts.'],
           ['Printable itinerary', 'Print the full plan for anyone who prefers paper.'],
+        ]}
+      />
+
+      <FeatureGroup
+        id="records"
+        eyebrow="Keeping track"
+        title="A record of the work you have done"
+        items={[
+          ['Your list of animals', 'List an animal as soon as you know it needs a ride, with its picture and notes. It waits on the list until you plan its transport.'],
+          ['Every animal moved', 'Animals stay on your list after they travel, with the date and route, and a running count of how many your rescue has moved.'],
+          ['Past transports', 'Finished and cancelled transports are kept with their legs, drivers, chat and photos.'],
+          ['Repeat a route', 'Start a new transport from an earlier one: the same route, hand-off places and notes, with a new date and new animals.'],
         ]}
       />
 
@@ -372,6 +399,7 @@ export function Features() {
         items={[
           ['Email', 'Requests, confirmations, schedule changes and new chat messages arrive by email.'],
           ['Push notifications', 'Turn on notifications in a desktop or Android browser, or on an iPhone or iPad after adding PetXport to the home screen.'],
+          ['Text messages', 'Volunteers who choose to can also get notices by text message, and can reply STOP at any time.'],
           ['Reminders', 'Assigned drivers are reminded the day before their leg and again about two hours before it.'],
           ['Each person chooses', 'Every volunteer picks which kinds of notice they get, on their own profile.'],
         ]}
@@ -508,6 +536,13 @@ export function Guide() {
                 </p>,
               ],
               [
+                'Or start with the animal',
+                <p>
+                  If you know an animal needs a ride before you know the details, add it on <B>Animals</B> with a picture and notes. It waits there
+                  until you choose <B>Plan a transport</B>, or tick it under <B>Who is travelling</B> on a new transport.
+                </p>,
+              ],
+              [
                 'Check the hand-offs',
                 <p>
                   Each hand-off starts at an even point along the route. Open one, zoom in on the map, and pick a real place to meet: a gas station,
@@ -532,8 +567,20 @@ export function Guide() {
                 'Follow along on the day',
                 <p>
                   Drivers are reminded the day before and about two hours before their leg. Watch legs change to <B>On the road</B> and <B>Done</B>,
-                  and use the transport's chat to reach everyone at once.
+                  and use the transport's chat to reach everyone at once. You are told when a driver adds a photo to their leg.
                 </p>,
+              ],
+              [
+                'Afterwards',
+                <>
+                  <p>
+                    Finished transports move to <B>Past</B> on your home page and keep their legs, chat and photos. To run the same route again, open
+                    one and choose <B>Plan another like this</B>.
+                  </p>
+                  <p>
+                    <B>Animals</B> lists every animal you have moved. On <B>Drivers</B>, <B>History</B> shows the legs each volunteer has driven.
+                  </p>
+                </>,
               ],
             ]}
           />
@@ -553,7 +600,7 @@ export function Guide() {
               'Fill in your profile',
               <p>
                 Add your home address, how far you are willing to drive, your vehicle and what size of animal you can carry. This is how
-                coordinators know which legs to ask you about.
+                coordinators know which legs to ask you about. A picture of yourself helps the driver you are meeting spot you.
               </p>,
             ],
             [
@@ -578,6 +625,7 @@ export function Guide() {
               <p>
                 <B>Your legs</B> shows where to be and when, who you <B>receive from</B> and who you <B>hand off to</B>, with their phone numbers.
                 Open the leg in Google Maps or Apple Maps for directions. Mark it when you set off and when you have handed off. Once you have the animals you can tap <B>Share my location</B>, so the next driver can see how close you are.
+                At the hand-off, tap <B>Add a handoff photo</B> on your leg to show the animal safely on its way.
               </p>,
             ],
             [
@@ -612,8 +660,12 @@ export function Guide() {
                     ['Create and plan transports', true, true, false],
                     ['Ask for volunteers and confirm drivers', true, true, false],
                     ['See the whole driver list', true, true, false],
+                    ['Keep the list of animals and their pictures', true, true, false],
+                    ['See any volunteer\'s driving history', true, true, false],
                     ['Offer to drive a leg', true, true, true],
                     ['See and chat on transports they are part of', true, true, true],
+                    ['Add photos to a leg they are driving', true, true, true],
+                    ['See their own driving history', true, true, true],
                     ['Edit their own profile and notifications', true, true, true],
                   ] as [string, boolean, boolean, boolean][]
                 ).map(([what, ...who]) => (
@@ -661,6 +713,18 @@ export function Guide() {
               Yes, when the driver chooses to share. After picking up, a driver can tap <B>Share my location</B>, and the coordinator and the other
               drivers on that transport see a paw on the map with how long ago it was updated. It only updates while PetXport is open on the
               driver's screen, only the latest position is kept, and it is deleted at the hand-off.
+            </p>
+          </Faq>
+          <Faq q="Who can see the photos from a hand-off?">
+            <p>
+              The coordinators and the drivers on that transport, the same people as its chat. Photos are made smaller on the phone before they are
+              sent, which also removes the hidden record of where they were taken. A driver can remove their own photo, and a coordinator can remove any.
+            </p>
+          </Faq>
+          <Faq q="Is there a record of past transports?">
+            <p>
+              Yes. Finished and cancelled transports stay under <B>Past</B>, every animal moved stays on the <B>Animals</B> page, and each volunteer's
+              legs are listed in their driving history.
             </p>
           </Faq>
           <Faq q="Are the times and distances exact?">

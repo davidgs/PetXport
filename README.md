@@ -168,8 +168,8 @@ Everyone joins by invitation, and each level invites the one below it.
    `/admin`, where you enter a rescue's name and its administrator's name and email. That
    creates the rescue's private space and emails the administrator a link (valid 30 days) to
    choose a password and take it over. From `/admin` you can also re-send an invitation and
-   suspend or restore an organization. A platform admin sees who runs each organization and
-   how big it is, but not its drivers, transports or messages.
+   suspend or restore an organization. A platform admin can also open any organization
+   ("Look inside") and see what its administrators see, but cannot change anything in it.
 2. **A rescue's admin or coordinator invites drivers.** On the Drivers page, "Invite
    drivers" takes a pasted list of email addresses. Each person gets a link (valid 14 days)
    to choose a password and fill in their own details. "Add with details" and "Import" are

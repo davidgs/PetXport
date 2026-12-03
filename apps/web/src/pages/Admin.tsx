@@ -162,6 +162,9 @@ export function Admin() {
                 {org.transportCount === 1 ? 'transport' : 'transports'}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
+                <Link to={`/o/${org.slug}`} className="rounded-lg bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800">
+                  Look inside
+                </Link>
                 {waiting && (
                   <Button small variant="secondary" onClick={() => run(() => api(`/admin/orgs/${org.id}/invite`, { body: {} }), `Invitation sent again for ${org.name}.`)}>
                     Send invitation again
@@ -194,7 +197,7 @@ export function Admin() {
         })}
       </section>
       <p className="text-xs text-slate-500">
-        As platform admin you can see who runs each organization and how large it is. Their drivers, transports and messages are visible only to their own members.
+        As platform admin you can look inside any organization and see what its administrators see: drivers, transports and messages. You cannot change anything there; that stays with its own members.
       </p>
     </div>
   );

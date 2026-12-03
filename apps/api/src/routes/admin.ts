@@ -14,9 +14,8 @@ import { enqueue } from '../lib/jobs.js';
  * person who will run each one.
  *
  * A platform admin is not a member of the organizations they create. They can
- * see who administers an organization and how large it is, but its drivers,
- * transports and messages stay behind the same row-level security as for
- * everyone else.
+ * open any of them and see what its administrators see, but cannot change
+ * anything inside (see the organization hook in app.ts).
  */
 
 async function sendOrgInvite(tx: Tx, inviter: SessionUser, org: OrgRow, userId: string): Promise<void> {
@@ -34,7 +33,7 @@ async function sendOrgInvite(tx: Tx, inviter: SessionUser, org: OrgRow, userId: 
       `Hi ${user.name},\n\n${inviter.name} has set up a private space for ${org.name} on PetXport, a tool for planning volunteer pet transports: ` +
       `keep your list of drivers, split a route into legs, ask volunteers to sign up, and keep everyone on a transport in touch.\n\n` +
       `You are its administrator. Use this link to choose a password and get started. It works for 30 days.\n\n${env.appUrl}/invite/${token}\n\n` +
-      `Once you are in, invite your drivers and coordinators from the Drivers and Settings pages. Nobody outside ${org.name} can see your data.`,
+      `Once you are in, invite your drivers and coordinators from the Drivers and Settings pages. Other rescues cannot see your data.`,
   });
 }
 

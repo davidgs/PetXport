@@ -165,10 +165,15 @@ export function Privacy() {
         <li>
           <strong>Other people on the same transport</strong> can see your name, picture and phone number, the leg you are driving, and what you write in that
           transport's chat, so hand-offs can be arranged. If you switch on location sharing during your leg, they and the coordinators can also see
-          where you are until the hand-off.
+          where you are until the hand-off. Photos you add to your leg, for example at a hand-off, are shown to the same people and kept with
+          the transport's record; where a photo was taken is removed before it is sent.
         </li>
         <li>
           <strong>Other organizations</strong> cannot see anything about you, even if you volunteer for more than one.
+        </li>
+        <li>
+          <strong>The people who run PetXport</strong> can look at an organization's information, including its drivers, transports and chat, when
+          that is needed to keep the service working, help an organization that asks, or deal with misuse. They cannot change it.
         </li>
       </UL>
 

@@ -64,6 +64,20 @@
       "when": 1795031361427,
       "tag": "0008_sloppy_eternity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796314635352,
+      "tag": "0009_productive_star_brand",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796314870816,
+      "tag": "0010_dry_odin",
+      "breakpoints": true
     }
   ]
 }

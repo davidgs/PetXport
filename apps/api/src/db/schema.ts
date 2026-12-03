@@ -261,23 +261,37 @@ export const transports = pgTable(
   (t) => [index('transports_org_depart_idx').on(t.orgId, t.departAt)],
 );
 
+/**
+ * Every animal an organization has listed. One with no transport (or whose transport was
+ * cancelled) is waiting for one; otherwise it travels, or travelled, on `transportId`.
+ */
 export const transportAnimals = pgTable(
   'transport_animals',
   {
     id: id(),
     orgId: orgId(),
-    transportId: uuid('transport_id')
-      .notNull()
-      .references(() => transports.id, { onDelete: 'cascade' }),
+    transportId: uuid('transport_id').references(() => transports.id, { onDelete: 'set null' }),
     name: text('name').notNull(),
     species: text('species').notNull().default('Dog'),
     breed: text('breed'),
     size: animalSizeEnum('size').notNull().default('medium'),
     notes: text('notes'),
+    /** Set while the animal has a picture; also makes each new picture a new address. */
+    photoUpdatedAt: ts('photo_updated_at'),
     createdAt: createdAt(),
   },
   (t) => [index('animals_transport_idx').on(t.transportId)],
 );
+
+/** An animal's picture. Kept apart so the image is only loaded when it is served. */
+export const animalPhotos = pgTable('animal_photos', {
+  animalId: uuid('animal_id')
+    .primaryKey()
+    .references(() => transportAnimals.id, { onDelete: 'cascade' }),
+  orgId: orgId(),
+  contentType: text('content_type').notNull(),
+  data: bytea('data').notNull(),
+});
 
 export const legs = pgTable(
   'legs',
@@ -325,6 +339,26 @@ export const legPositions = pgTable('leg_positions', {
   accuracyM: integer('accuracy_m'),
   recordedAt: ts('recorded_at').notNull().defaultNow(),
 });
+
+/** Photos taken on a leg, usually at the handoff, by its driver or a coordinator. */
+export const legPhotos = pgTable(
+  'leg_photos',
+  {
+    id: id(),
+    orgId: orgId(),
+    transportId: uuid('transport_id')
+      .notNull()
+      .references(() => transports.id, { onDelete: 'cascade' }),
+    legId: uuid('leg_id')
+      .notNull()
+      .references(() => legs.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    contentType: text('content_type').notNull(),
+    data: bytea('data').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('leg_photos_transport_idx').on(t.transportId)],
+);
 
 export const legOffers = pgTable(
   'leg_offers',

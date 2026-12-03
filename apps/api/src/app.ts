@@ -12,9 +12,10 @@ import { globalDb, withOrg } from './db/client.js';
 import { memberships, organizations } from './db/schema.js';
 import { env, repoRoot, features } from './env.js';
 import { userFromRequest } from './lib/auth.js';
-import { HttpError, notFound, requireUser } from './lib/http.js';
+import { HttpError, forbidden, notFound, requireUser } from './lib/http.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
+import { animalRoutes } from './routes/animals.js';
 import { chatRoutes, chatSocket } from './routes/chat.js';
 import { driverRoutes } from './routes/drivers.js';
 import { orgRoutes } from './routes/orgs.js';
@@ -145,21 +146,29 @@ export async function buildApp(): Promise<FastifyInstance> {
         const { slug } = req.params as { slug: string };
         const [org] = await globalDb.select().from(organizations).where(eq(organizations.slug, slug));
         // The same answer whether the organization does not exist or the user is not in it.
-        if (!org || org.disabledAt) throw notFound('Organization not found.');
+        if (!org || (org.disabledAt && !user.isPlatformAdmin)) throw notFound('Organization not found.');
         const [member] = await withOrg(org.id, user.id, (tx) =>
           tx
             .select({ role: memberships.role })
             .from(memberships)
             .where(and(eq(memberships.orgId, org.id), eq(memberships.userId, user.id), eq(memberships.status, 'active'))),
         );
-        if (!member) throw notFound('Organization not found.');
+        // A platform admin can look into any organization, suspended ones included, but only look:
+        // they see what its administrators see and cannot change anything from outside.
+        const observer = user.isPlatformAdmin && (!member || Boolean(org.disabledAt));
+        if (!member && !observer) throw notFound('Organization not found.');
+        if (observer && req.method !== 'GET' && req.method !== 'HEAD') {
+          throw forbidden('You are looking at this organization as platform admin. You can see everything in it, but not change it.');
+        }
         req.org = org;
-        req.role = member.role;
+        req.role = observer ? 'admin' : member!.role;
+        req.observer = observer;
       });
       await scoped.register(orgRoutes);
       await scoped.register(driverRoutes);
       await scoped.register(transportRoutes);
       await scoped.register(chatRoutes);
+      await scoped.register(animalRoutes);
     },
     { prefix: '/api/o/:slug' },
   );

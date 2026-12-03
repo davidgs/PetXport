@@ -257,6 +257,9 @@ export const animalSchema = z.object({
   notes: optionalText(2000),
 });
 
+/** Putting an animal on a transport: one from the waiting list, or a new one. */
+export const addAnimalSchema = z.union([z.object({ animalId: z.string().uuid() }), animalSchema]);
+
 export const createTransportSchema = z.object({
   title: z.string().trim().min(1).max(200).regex(noControl, 'Remove line breaks'),
   origin: placeSchema,
@@ -264,6 +267,10 @@ export const createTransportSchema = z.object({
   departAt: z.string().datetime({ offset: true }),
   notes: optionalText(4000),
   animals: z.array(animalSchema).max(50).default([]),
+  /** Animals already on the organization's list, waiting for a transport, to put on this one. */
+  animalIds: z.array(z.string().uuid()).max(50).default([]),
+  /** Handoff points to use as they are (when repeating an earlier transport) instead of splitting the route afresh. */
+  handoffs: z.array(placeSchema).max(48).optional(),
 });
 
 export const updateTransportSchema = z.object({
@@ -312,6 +319,10 @@ export const pushSubscriptionSchema = z.object({
 /** Largest profile photo accepted, after the browser has cropped and scaled it. */
 export const MAX_PHOTO_BYTES = 200_000;
 /** A profile photo as base64 (no data: prefix). The server works out the image type itself. */
+/** Handoff photos are kept larger than profile pictures, so the animal can actually be seen. */
+export const MAX_LEG_PHOTO_BYTES = 600_000;
+export const MAX_LEG_PHOTOS = 8;
+export const legPhotoSchema = z.object({ data: z.string().min(16).max(Math.ceil((MAX_LEG_PHOTO_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+=*$/, 'Not a valid image upload') });
 export const photoSchema = z.object({ data: z.string().min(16).max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 8).regex(/^[A-Za-z0-9+/]+=*$/, 'Not a valid image upload') });
 
 /** A position a driver's phone reports while they share their location on a leg. */
@@ -340,7 +351,7 @@ export interface Me {
   allowOrgSignup: boolean;
 }
 
-/** What a platform admin sees about an organization: who runs it and how big it is, never its contents. */
+/** What a platform admin sees about an organization: who runs it and how big it is. */
 export interface AdminOrg {
   id: string;
   slug: string;
@@ -364,6 +375,8 @@ export interface OrgDetail {
   /** Path of the organization's own logo, or null to use the PetXport paw. */
   logoUrl: string | null;
   role: Role;
+  /** True for a platform admin looking in from outside: they see what an admin sees but cannot change it. */
+  observer: boolean;
   features: { sms: boolean; push: boolean; vapidPublicKey: string | null };
 }
 
@@ -403,15 +416,55 @@ export interface Driver {
   notifySms: boolean;
   notifyPush: boolean;
   active: boolean;
+  /** Legs this person has finished for this organization, and when the latest one ended. */
+  legsDriven: number;
+  lastDroveAt: string | null;
+}
+
+/** One leg in a driver's history with an organization. */
+export interface DriverHistoryLeg {
+  legId: string;
+  transportId: string;
+  transportTitle: string;
+  seq: number;
+  legCount: number;
+  startName: string;
+  endName: string;
+  departAt: string;
+  distanceM: number;
+  status: LegStatus;
+}
+
+/** What someone has driven for an organization: totals over every finished leg, and the most recent legs. */
+export interface DriverHistory {
+  legsDriven: number;
+  metersDriven: number;
+  transportsDriven: number;
+  lastDroveAt: string | null;
+  /** Newest first, at most 100. Legs of cancelled transports are left out. */
+  legs: DriverHistoryLeg[];
 }
 
 export interface Animal {
   id: string;
   name: string;
+  /** Path of the animal's picture, or null. */
+  photo: string | null;
   species: string;
   breed: string | null;
   size: AnimalSize;
   notes: string | null;
+}
+
+export const ANIMAL_STATES = ['waiting', 'planned', 'moved'] as const;
+export type AnimalState = (typeof ANIMAL_STATES)[number];
+
+/** An animal on the organization's list, with where it stands. */
+export interface ListedAnimal extends Animal {
+  createdAt: string;
+  /** waiting: no transport yet (or it was cancelled). planned: on a transport that has not finished. moved: its transport is completed. */
+  state: AnimalState;
+  transport: { id: string; title: string; status: TransportStatus; departAt: string; originName: string; destName: string } | null;
 }
 
 export interface Offer {
@@ -443,6 +496,18 @@ export interface Leg {
   offers?: Offer[];
   /** The viewer's own offer on this leg, if any. */
   myOffer: OfferStatus | null;
+  /** Photos taken on this leg, oldest first. Empty for anyone who is not a coordinator or one of the transport's drivers. */
+  photos: LegPhoto[];
+}
+
+/** A photo taken on a leg, usually at the handoff. */
+export interface LegPhoto {
+  id: string;
+  url: string;
+  byName: string | null;
+  at: string;
+  /** Whether the viewer may remove it: it is their own, or they are a coordinator. */
+  canRemove: boolean;
 }
 
 export interface TransportSummary {
