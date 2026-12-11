@@ -252,8 +252,8 @@ const coordinator: Scene[] = [
   },
   {
     title: 'Share it on Facebook',
-    text: 'Still short of drivers? Switch on the transport’s public page and post the link. It shows Bruno, the towns and the open legs, never addresses or phone numbers. Anyone who offers comes to you first.',
-    beats: 6,
+    text: 'Still short of drivers? Switch on the transport’s public page. PetXport writes the post for you, every leg included: paste it into Facebook with the link. Anyone who offers comes to you first.',
+    beats: 8,
     view: (b) => (
       <AppScreen tabs={COORD_TABS} tab="Home" who={DAVID}>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -274,14 +274,24 @@ const coordinator: Scene[] = [
                     <Btn quiet>Copy link</Btn>
                     <Btn pressed={b === 2}>Share on Facebook</Btn>
                   </div>
+                  {/* The step that says the words are copied and need pasting */}
+                  <Show on={b >= 2 && b < 6}>
+                    <div className="space-y-1.5 rounded-lg bg-brand-50 p-2 ring-1 ring-brand-200">
+                      <p className="text-xs font-semibold text-slate-900">Post it on Facebook</p>
+                      <p className="text-[11px] leading-relaxed text-slate-700">
+                        <span className="font-semibold text-emerald-800">✓ The words for your post have been copied.</span> Open Facebook, click in “What’s on your mind?” and paste.
+                      </p>
+                      <Btn pressed={b === 3}>Open Facebook</Btn>
+                    </div>
+                  </Show>
                 </Pane>
               </Panes>
             </Card>
-            <Show on={b >= 4}>
+            <Show on={b >= 6}>
               <Card>
                 <div className="flex items-center justify-between gap-2">
                   <Heading>People who offered to help</Heading>
-                  <Tag tone={b >= 5 ? 'green' : 'amber'}>{b >= 5 ? 'Invited' : '1 new offer'}</Tag>
+                  <Tag tone={b >= 7 ? 'green' : 'amber'}>{b >= 7 ? 'Invited' : '1 new offer'}</Tag>
                 </div>
                 <div className="mt-2 flex items-center gap-2">
                   <Face src={JILL.photo} className="h-8 w-8" />
@@ -291,30 +301,35 @@ const coordinator: Scene[] = [
                   </div>
                 </div>
                 <div className="mt-2 flex gap-1.5">
-                  <Btn pressed={b === 5}>Invite to the team</Btn>
+                  <Btn pressed={b === 7}>Invite to the team</Btn>
                   <Btn quiet>Not this time</Btn>
                 </div>
               </Card>
             </Show>
           </div>
           {/* The post, as it looks in a social feed */}
-          <Show on={b >= 3}>
+          <Show on={b >= 4}>
             <div className="overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-slate-200">
               <div className="flex items-center gap-2 px-3 py-2">
                 <Face src={DAVID.photo} className="h-8 w-8" />
                 <div>
                   <p className="text-xs font-semibold text-slate-900">David</p>
-                  <p className="text-[11px] text-slate-500">Just now · Rescue Transport Volunteers</p>
+                  <p className="text-[11px] text-slate-500">{b >= 6 ? 'Just now · Rescue Transport Volunteers' : 'Create post'}</p>
                 </div>
               </div>
-              <div className="space-y-0.5 px-3 pb-2 text-[11px] leading-relaxed text-slate-700">
-                <p className="text-xs text-slate-800">Bruno needs a ride on Saturday! Can you drive a leg?</p>
+              {/* An empty post, then the pasted words */}
+              <div className="grid px-3 pb-2">
+                <p aria-hidden={b >= 5} className={`text-sm text-slate-400 [grid-area:1/1] ${ease} ${b >= 5 ? 'opacity-0' : 'opacity-100'}`}>What’s on your mind, David?</p>
+                <div aria-hidden={b < 5} className={`space-y-0.5 text-[11px] leading-relaxed text-slate-700 [grid-area:1/1] ${ease} ${b >= 5 ? 'opacity-100' : 'opacity-0'}`}>
+                <p className="text-xs text-slate-800">Bruno needs a ride: Charlotte, NC to Washington, DC, Saturday. Demo Rescue is looking for a volunteer driver for 1 leg.</p>
                 {LEGS.map((_, i) => (
                   <p key={i}>
                     <span className={i === 3 ? 'font-semibold text-slate-900' : ''}>Leg {i + 1}: {town(i)} → {town(i + 1)}</span> · {LEG_TIMES[i]}
-                    {i === 3 ? ' · driver needed' : ' · covered'}
+                    {i === 3 ? ' · DRIVER NEEDED' : ' · covered'}
                   </p>
                 ))}
+                <p>Can you help? Offer here: petxport.org/s/demo-rescue/k3Tq…</p>
+                </div>
               </div>
               <div className="flex border-t border-slate-200 bg-slate-100">
                 <img src={BRUNO} alt="Bruno" className="h-20 w-20 shrink-0 object-cover" />
