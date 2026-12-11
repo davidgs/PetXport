@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { relativeTime } from '../lib/format';
-import { Badge, Button, Card, ErrorNote, Field, Input } from './ui';
+import { Badge, Button, Card, ErrorNote, Field, Input, Modal } from './ui';
 
 /**
  * What to say in the post. A social network's own preview of the link has room for a title, a
@@ -48,6 +48,7 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [textCopied, setTextCopied] = useState(false);
+  const [posting, setPosting] = useState(false);
   // What the public sees, to write the post from. Its address is the link's, under /api/public.
   const publicPath = s?.enabled && s.url ? `/public${new URL(s.url).pathname}` : null;
   const shown = useQuery({ queryKey: ['share-public', publicPath], queryFn: () => api<PublicTransport>(publicPath!), enabled: Boolean(publicPath), refetchInterval: 60_000 });
@@ -149,10 +150,22 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
             >
               {copied ? 'Copied' : 'Copy link'}
             </Button>
-            {/* Facebook does not let a link fill in the words of a post, so they are copied ready to paste. */}
-            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(s.url)}`} target="_blank" rel="noopener noreferrer" onClick={() => void copyText()}>
-              <Button small>Share on Facebook</Button>
-            </a>
+            {/* Facebook gives other sites no way to fill in the words of a post, so they are copied and the coordinator is told to paste them. */}
+            {text ? (
+              <Button
+                small
+                onClick={() => {
+                  void copyText();
+                  setPosting(true);
+                }}
+              >
+                Share on Facebook
+              </Button>
+            ) : (
+              <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(s.url)}`} target="_blank" rel="noopener noreferrer">
+                <Button small>Share on Facebook</Button>
+              </a>
+            )}
             {typeof navigator.share === 'function' && (
               <Button small variant="secondary" onClick={() => navigator.share(text ? { text } : { url: s.url! }).catch(() => undefined)}>
                 Share another way…
@@ -174,7 +187,7 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
               <p className={`mt-1 text-xs ${textCopied ? 'font-medium text-brand-700' : 'text-slate-500'}`}>
                 {textCopied
                   ? 'Copied. Paste it into your post (Ctrl+V, or ⌘V on a Mac).'
-                  : 'Facebook only shows a title, a line or two and the picture from the link. “Share on Facebook” copies these words so you can paste them into the post.'}
+                  : 'Facebook starts a post empty, with only the link’s picture and title. “Share on Facebook” copies these words and reminds you to paste them in.'}
               </p>
             </div>
           )}
@@ -196,6 +209,34 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
         </div>
       )}
 
+      {posting && text && s.url && (
+        <Modal title="Post it on Facebook" onClose={() => setPosting(false)} wide>
+          <div className="space-y-4">
+            <ol className="list-decimal space-y-2 pl-5 text-sm text-slate-700">
+              <li>
+                <span className="font-medium text-slate-900">The words for your post have been copied.</span> Facebook does not let another site fill them in for you.
+              </li>
+              <li>
+                Choose <span className="font-medium text-slate-900">Open Facebook</span>. A new post opens with the link’s picture and title, and an empty box.
+              </li>
+              <li>
+                Click in the box that says <span className="font-medium text-slate-900">“What’s on your mind?”</span> and paste:{' '}
+                <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-xs ring-1 ring-slate-300">⌘V</kbd> on a Mac, <kbd className="rounded bg-slate-100 px-1.5 py-0.5 text-xs ring-1 ring-slate-300">Ctrl+V</kbd> on
+                Windows, or press and hold on a phone.
+              </li>
+            </ol>
+            <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700 ring-1 ring-slate-200">{text}</pre>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Button variant="ghost" onClick={() => void copyText()}>
+                {textCopied ? 'Copied' : 'Copy again'}
+              </Button>
+              <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(s.url)}`} target="_blank" rel="noopener noreferrer" onClick={() => setPosting(false)}>
+                <Button>Open Facebook</Button>
+              </a>
+            </div>
+          </div>
+        </Modal>
+      )}
       <ErrorNote error={error} />
       {said && <p className="mt-3 text-sm text-brand-700">{said}</p>}
 
