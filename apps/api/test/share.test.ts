@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { drainJobs } from '../src/lib/jobs.js';
 import { outbox } from '../src/notify/email.js';
+import { townFromName } from '../src/routes/share.js';
 import { Agent, NYC, RALEIGH, addDriver, createOrg, getApp, inDays, linkFor, resetDb, signup } from './helpers.js';
 
 const O = '/api/o/happy-tails';
@@ -8,6 +9,18 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAY
 
 afterAll(async () => {
   await (await getApp()).close();
+});
+
+describe('the town in a place name', () => {
+  it('is found at the end of an address, and not guessed otherwise', () => {
+    expect(townFromName('Charlotte, NC')).toBe('Charlotte, NC');
+    expect(townFromName('412 Oak St, Charlotte, NC 28202, USA')).toBe('Charlotte, NC');
+    expect(townFromName('Near Brunswick County, VA')).toBe('Brunswick County, VA');
+    expect(townFromName("Love's Travel Stop, 1 Exit Rd, Greensboro, NC, United States")).toBe('Greensboro, NC');
+    expect(townFromName('Humane Society, Charlotte')).toBeNull();
+    expect(townFromName('412 Oak St, NC')).toBeNull();
+    expect(townFromName('Town 35.78,-78.64')).toBeNull();
+  });
 });
 
 describe("a transport's public page", () => {
@@ -50,8 +63,8 @@ describe("a transport's public page", () => {
     const s = await cora.ok('PUT', `${O}/transports/${id}/share`, { enabled: true });
     expect(s).toMatchObject({ enabled: true, state: 'open' });
     expect(s.url).toMatch(/\/s\/happy-tails\/[A-Za-z0-9_-]{16}$/);
-    // The two ends are named by town, worked out from the map, never by the address typed in.
-    expect(s.origin).toMatch(/^Town /);
+    // The two ends are named by town, taken from the end of the address typed in, never the address itself.
+    expect(s).toMatchObject({ origin: 'Raleigh, NC', destination: 'New York, NY' });
     pub = `/api/public${new URL(s.url).pathname}`;
   });
 

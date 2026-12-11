@@ -41,11 +41,41 @@ function stateOf(t: TransportRow, legRows: LegRow[]): ShareState {
   return legRows.some((l) => l.status === 'open') ? 'open' : 'filled';
 }
 
-/** The nearest town to a point, or a plain label if the map service cannot say. */
-async function townOf(point: { lat: number; lng: number }, fallback: string): Promise<string> {
-  const label = await getProvider().reverseGeocode(point).catch(() => null);
-  return label?.slice(0, 120) || fallback;
+/**
+ * "Charlotte, NC" out of a place's own name, when the name ends that way:
+ * "412 Oak St, Charlotte, NC 28202, USA" and "Near Brunswick County, VA" both do. Null otherwise.
+ */
+export function townFromName(name: string): string | null {
+  const parts = name
+    .replace(/^near\s+/i, '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (/^(usa?|united states( of america)?|canada)$/i.test(parts.at(-1) ?? '')) parts.pop();
+  const state = (parts.pop() ?? '').replace(/\s+[A-Z]?\d[\dA-Z -]*$/i, '');
+  const town = parts.pop() ?? '';
+  // A two-letter state and a town with no numbers in it; anything else might be a street or a building.
+  if (!/^[A-Z]{2}$/.test(state) || !town || /\d/.test(town)) return null;
+  return `${town}, ${state}`.slice(0, 120);
 }
+
+/** The town a place is in: from its name if that says, otherwise from the map. Null if neither can tell. */
+async function townOf(place: { name: string; lat: number; lng: number }): Promise<string | null> {
+  const fromName = townFromName(place.name);
+  if (fromName) return fromName;
+  const label = await getProvider()
+    .reverseGeocode(place)
+    .catch((err: unknown) => {
+      console.warn(`Could not look up a town for a shared transport: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    });
+  return label?.slice(0, 120) || null;
+}
+
+/** An earlier version stored these words when the lookup failed; they count as nothing stored. */
+const stored = (v: string | null) => (v && v !== 'Pickup place' && v !== 'Destination' ? v : null);
+const originOf = (t: TransportRow) => stored(t.shareOrigin) ?? townFromName(t.originName) ?? 'Pickup place';
+const destOf = (t: TransportRow) => stored(t.shareDest) ?? townFromName(t.destName) ?? 'Destination';
 
 const pointKey = (lat: number, lng: number) => `${lat.toFixed(4)},${lng.toFixed(4)}`;
 
@@ -59,8 +89,8 @@ async function handoffTowns(orgId: string, t: TransportRow, legRows: LegRow[]): 
   if (missing.length === 0) return known;
   const found: Record<string, string> = {};
   for (const l of missing) {
-    const town = await getProvider().reverseGeocode({ lat: l.endLat, lng: l.endLng }).catch(() => null);
-    if (town) found[pointKey(l.endLat, l.endLng)] = town.slice(0, 120);
+    const town = await townOf({ name: l.endName, lat: l.endLat, lng: l.endLng });
+    if (town) found[pointKey(l.endLat, l.endLng)] = town;
   }
   if (Object.keys(found).length === 0) return known;
   // Only the points on the current route are kept, so the list cannot grow as hand-offs are moved.
@@ -89,8 +119,8 @@ export async function publicView(slug: string, token: string): Promise<PublicTra
   if (!found) return null;
   const { org, t, legRows } = found;
   const state = stateOf(t, legRows);
-  const origin = t.shareOrigin ?? 'Pickup place';
-  const destination = t.shareDest ?? 'Destination';
+  const origin = originOf(t);
+  const destination = destOf(t);
   const towns = state === 'closed' ? {} : await handoffTowns(org.id, t, legRows);
   const stop = (i: number) => {
     const l = legRows[i]!;
@@ -213,8 +243,8 @@ async function settings(tx: Tx, c: OrgCtx, id: string): Promise<ShareSettings> {
     enabled: t.shareEnabled,
     url: t.shareToken ? shareUrl(c.org.slug, t.shareToken) : null,
     state: stateOf(t, legRows),
-    origin: t.shareOrigin,
-    destination: t.shareDest,
+    origin: t.shareEnabled || t.shareToken ? originOf(t) : null,
+    destination: t.shareEnabled || t.shareToken ? destOf(t) : null,
     responses: rows.map(
       (r): ShareResponse => ({
         id: r.id,
@@ -251,8 +281,9 @@ export async function shareRoutes(app: FastifyInstance): Promise<void> {
       return t;
     });
     // Looking up the towns takes a moment, so it happens outside the database transaction, and only the first time.
-    const origin = input.origin ?? before.shareOrigin ?? (input.enabled ? await townOf({ lat: before.originLat, lng: before.originLng }, 'Pickup place') : null);
-    const destination = input.destination ?? before.shareDest ?? (input.enabled ? await townOf({ lat: before.destLat, lng: before.destLng }, 'Destination') : null);
+    // Nothing is stored when the town cannot be found, so it is looked for again next time.
+    const origin = input.origin ?? stored(before.shareOrigin) ?? (input.enabled ? await townOf({ name: before.originName, lat: before.originLat, lng: before.originLng }) : null);
+    const destination = input.destination ?? stored(before.shareDest) ?? (input.enabled ? await townOf({ name: before.destName, lat: before.destLat, lng: before.destLng }) : null);
     // And the hand-off towns, so the first visitor does not wait for them.
     if (input.enabled) {
       const legRows = await c.db((tx) => tx.select().from(legs).where(eq(legs.transportId, id)).orderBy(asc(legs.seq)));
