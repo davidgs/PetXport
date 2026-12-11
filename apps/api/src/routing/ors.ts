@@ -2,7 +2,10 @@ import { formatAddress, type AddressParts, type Place } from '@petxport/shared';
 import { env } from '../env.js';
 import { RoutingError, type LngLat, type Point, type RouteResult, type RoutingProvider } from './types.js';
 
-const BASE = 'https://api.openrouteservice.org';
+// openrouteservice moved here from api.openrouteservice.org, which was switched off in November 2026.
+const BASE = 'https://api.heigit.org';
+const ROUTING = `${BASE}/openrouteservice/v2`;
+const GEOCODE = `${BASE}/pelias/v1`;
 
 interface OrsFeature<P> {
   geometry: { coordinates: LngLat[] | LngLat };
@@ -48,7 +51,7 @@ export const orsProvider: RoutingProvider = {
         postalcode?: string;
         country_code?: string;
       }>[];
-    }>(`${BASE}/geocode/search?${params}`);
+    }>(`${GEOCODE}/search?${params}`, { headers: { Authorization: env.orsApiKey } });
     return body.features.map((f): Place => {
       const [lng, lat] = f.geometry.coordinates as LngLat;
       const p = f.properties;
@@ -75,7 +78,7 @@ export const orsProvider: RoutingProvider = {
     });
     const body = await orsFetch<{
       features: OrsFeature<{ name?: string; region_a?: string; region?: string; label?: string }>[];
-    }>(`${BASE}/geocode/reverse?${params}`);
+    }>(`${GEOCODE}/reverse?${params}`, { headers: { Authorization: env.orsApiKey } });
     const p = body.features[0]?.properties;
     if (!p) return null;
     return [p.name, p.region_a ?? p.region].filter(Boolean).join(', ') || p.label || null;
@@ -87,7 +90,7 @@ export const orsProvider: RoutingProvider = {
         segments: { distance: number; duration: number }[];
         way_points: number[];
       }>[];
-    }>(`${BASE}/v2/directions/driving-car/geojson`, {
+    }>(`${ROUTING}/directions/driving-car/geojson`, {
       method: 'POST',
       headers: { Authorization: env.orsApiKey, 'Content-Type': 'application/json' },
       // The per-leg distances and times ("segments") are only returned together with instructions.
