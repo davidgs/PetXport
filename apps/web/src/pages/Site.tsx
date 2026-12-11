@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router';
 import { Demo } from '../components/Demo';
 import { CoordinatorDemo, DriverDemo } from '../components/demos';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -473,8 +473,28 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
   );
 }
 
+const DEMOS = [
+  {
+    id: 'coordinator',
+    tab: 'Coordinator demo',
+    eyebrow: 'For coordinators',
+    title: 'From a new rescue to a shared transport',
+    text: 'Setting up the rescue, adding a dog, inviting drivers, planning the transport, and asking for help on Facebook.',
+  },
+  {
+    id: 'driver',
+    tab: 'Driver demo',
+    eyebrow: 'For drivers',
+    title: 'From an invitation to a finished leg',
+    text: 'Creating a profile, volunteering for a leg, and the leg itself as it changes and on the day.',
+  },
+] as const;
+
 export function Demos() {
   useTitle('Demo · PetXport');
+  // One demo at a time: two animations side by side are hard to watch. The address remembers which.
+  const [params, setParams] = useSearchParams();
+  const demo = DEMOS.find((d) => d.id === params.get('show')) ?? DEMOS[0];
   return (
     <SiteShell>
       <Section className="!pb-2">
@@ -484,42 +504,32 @@ export function Demos() {
           Two short walk-throughs of the same transport, Bruno's ride from Charlotte to Washington: once as the coordinator who plans it, and once
           as a volunteer who drives a leg. Each plays by itself; use the bars underneath to jump to a step.
         </p>
-        <nav className="mt-5 flex flex-wrap gap-2" aria-label="On this page">
-          {[
-            ['coordinator', 'Coordinator demo'],
-            ['driver', 'Driver demo'],
-          ].map(([id, label]) => (
-            <a key={id} href={`#${id}`} className="rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
-              {label}
-            </a>
+      </Section>
+
+      <Section className="!pt-6">
+        <div role="tablist" aria-label="Which demo" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 sm:w-fit">
+          {DEMOS.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              role="tab"
+              id={`tab-${d.id}`}
+              aria-selected={d.id === demo.id}
+              aria-controls="demo-panel"
+              onClick={() => setParams(d.id === DEMOS[0].id ? {} : { show: d.id }, { replace: true, preventScrollReset: true })}
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium sm:flex-none ${d.id === demo.id ? 'bg-white text-brand-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {d.tab}
+            </button>
           ))}
-        </nav>
-      </Section>
-
-      <Section id="coordinator" className="!py-8">
-        <Eyebrow>For coordinators</Eyebrow>
-        <H2>From a new rescue to a shared transport</H2>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
-          Setting up the rescue, adding a dog, inviting drivers, planning the transport, and asking for help on Facebook.
-        </p>
-        <div className="mx-auto mt-6 max-w-4xl">
-          <CoordinatorDemo />
         </div>
-      </Section>
-
-      <div className="border-y border-slate-200 bg-white">
-        <Section id="driver" className="!py-10">
-          <Eyebrow>For drivers</Eyebrow>
-          <H2>From an invitation to a finished leg</H2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Creating a profile, volunteering for a leg, and the leg itself as it changes and on the day.</p>
-          <div className="mx-auto mt-6 max-w-4xl">
-            <DriverDemo />
-          </div>
-        </Section>
-      </div>
-
-      <Section className="!py-8">
-        <p className="text-sm text-slate-600">
+        <div role="tabpanel" id="demo-panel" aria-labelledby={`tab-${demo.id}`} className="mt-6">
+          <Eyebrow>{demo.eyebrow}</Eyebrow>
+          <H2>{demo.title}</H2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">{demo.text}</p>
+          <div className="mx-auto mt-6 max-w-4xl">{demo.id === 'coordinator' ? <CoordinatorDemo /> : <DriverDemo />}</div>
+        </div>
+        <p className="mt-8 text-sm text-slate-600">
           These are illustrations, not recordings: the pictures were supplied for the demo, and the transport is made up. For the details behind each step, read{' '}
           <Link to="/how-it-works" className={textLink}>
             how it works

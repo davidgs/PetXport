@@ -19,8 +19,8 @@ export interface Scene {
 }
 
 export const ease = 'transition-all duration-500 ease-out motion-reduce:transition-none';
-const BEAT_MS = 1500;
-const HOLD_MS = 3200;
+const BEAT_MS = 2600;
+const HOLD_MS = 6000;
 
 export function Walkthrough({ label, scenes }: { label: string; scenes: Scene[] }) {
   const [step, setStep] = useState(0);
