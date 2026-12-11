@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, NavLink, useLocation } from 'react-router';
 import { Demo } from '../components/Demo';
+import { CoordinatorDemo, DriverDemo } from '../components/demos';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { VisitConsent } from '../components/VisitConsent';
 import { useVisitorCounter } from '../lib/analytics';
@@ -56,6 +57,9 @@ function SiteShell({ children }: { children: ReactNode }) {
             <NavLink to="/features" className={nav}>
               Features
             </NavLink>
+            <NavLink to="/demo" className={nav}>
+              Demo
+            </NavLink>
             <NavLink to="/how-it-works" className={nav}>
               <span className="sm:hidden">Guide</span>
               <span className="hidden sm:inline">How it works</span>
@@ -77,6 +81,9 @@ function SiteShell({ children }: { children: ReactNode }) {
           <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Footer">
             <Link to="/features" className="hover:underline">
               Features
+            </Link>
+            <Link to="/demo" className="hover:underline">
+              Demo
             </Link>
             <Link to="/how-it-works" className="hover:underline">
               How it works
@@ -187,6 +194,12 @@ export function Landing() {
       <Section id="demo" className="!pt-6">
         <div className="mx-auto max-w-4xl">
           <Demo />
+          <p className="mt-4 text-center text-sm text-slate-600">
+            Want to see more?{' '}
+            <Link to="/demo" className={textLink}>
+              Watch the coordinator and driver demos
+            </Link>
+          </p>
         </div>
       </Section>
 
@@ -457,6 +470,65 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
       </summary>
       <div className="mt-2 space-y-2 pl-5 text-sm leading-relaxed text-slate-600">{children}</div>
     </details>
+  );
+}
+
+export function Demos() {
+  useTitle('Demo · PetXport');
+  return (
+    <SiteShell>
+      <Section className="!pb-2">
+        <Eyebrow>Demo</Eyebrow>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">See PetXport at work</h1>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+          Two short walk-throughs of the same transport, Bruno's ride from Charlotte to Washington: once as the coordinator who plans it, and once
+          as a volunteer who drives a leg. Each plays by itself; use the bars underneath to jump to a step.
+        </p>
+        <nav className="mt-5 flex flex-wrap gap-2" aria-label="On this page">
+          {[
+            ['coordinator', 'Coordinator demo'],
+            ['driver', 'Driver demo'],
+          ].map(([id, label]) => (
+            <a key={id} href={`#${id}`} className="rounded-full bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+              {label}
+            </a>
+          ))}
+        </nav>
+      </Section>
+
+      <Section id="coordinator" className="!py-8">
+        <Eyebrow>For coordinators</Eyebrow>
+        <H2>From a new rescue to a shared transport</H2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">
+          Setting up the rescue, adding a dog, inviting drivers, planning the transport, and asking for help on Facebook.
+        </p>
+        <div className="mx-auto mt-6 max-w-4xl">
+          <CoordinatorDemo />
+        </div>
+      </Section>
+
+      <div className="border-y border-slate-200 bg-white">
+        <Section id="driver" className="!py-10">
+          <Eyebrow>For drivers</Eyebrow>
+          <H2>From an invitation to a finished leg</H2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Creating a profile, volunteering for a leg, and the leg itself as it changes and on the day.</p>
+          <div className="mx-auto mt-6 max-w-4xl">
+            <DriverDemo />
+          </div>
+        </Section>
+      </div>
+
+      <Section className="!py-8">
+        <p className="text-sm text-slate-600">
+          These are illustrations, not recordings: the pictures were supplied for the demo, and the transport is made up. For the details behind each step, read{' '}
+          <Link to="/how-it-works" className={textLink}>
+            how it works
+          </Link>
+          .
+        </p>
+      </Section>
+      <JoinBand />
+    </SiteShell>
   );
 }
 

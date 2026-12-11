@@ -194,9 +194,15 @@ export async function buildApp(): Promise<FastifyInstance> {
         const open = view.legs.filter((l) => l.open).length;
         const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: view.timezone }).format(new Date(view.departAt));
         const title = view.state === 'open' ? `${who} ${names.length > 1 ? 'need' : 'needs'} a ride: ${view.origin} to ${view.destination}` : `${view.title} · ${view.orgName}`;
+        const clock = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: view.timezone });
+        // Where a network shows the description in full, it lists the legs still open. Many cut it short.
+        const openLegs = view.legs
+          .filter((l) => l.open)
+          .map((l) => `Leg ${l.seq}: ${l.from} to ${l.to}, ${clock.format(new Date(l.departAt))}`)
+          .join('; ');
         const description =
           view.state === 'open'
-            ? `${view.orgName} needs ${open === 1 ? 'a volunteer driver for 1 leg' : `volunteer drivers for ${open} legs`} on ${when}. Each leg is a couple of hours. Can you help?`
+            ? `${view.orgName} needs ${open === 1 ? 'a volunteer driver for 1 leg' : `volunteer drivers for ${open} legs`} on ${when}. Can you help? ${openLegs}.`.slice(0, 600)
             : view.state === 'filled'
               ? `Every leg of this transport has a driver. Thank you to everyone who offered.`
               : `This transport is no longer looking for drivers.`;

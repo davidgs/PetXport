@@ -1,9 +1,34 @@
-import type { ShareResponse, ShareSettings } from '@petxport/shared';
+import { formatMiles, type PublicTransport, type ShareResponse, type ShareSettings } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../lib/api';
 import { relativeTime } from '../lib/format';
 import { Badge, Button, Card, ErrorNote, Field, Input } from './ui';
+
+/**
+ * What to say in the post. A social network's own preview of the link has room for a title, a
+ * line or two and a picture, so the legs go in the words of the post itself.
+ */
+export function postText(t: PublicTransport, url: string): string {
+  const names = t.animals.map((a) => a.name);
+  const who = names.length === 0 ? 'A pet' : names.length <= 2 ? names.join(' and ') : `${names[0]} and ${names.length - 1} friends`;
+  const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: t.timezone }).format(new Date(t.departAt));
+  const time = (iso: string, zone = false) =>
+    new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: t.timezone, ...(zone ? { timeZoneName: 'short' } : {}) }).format(new Date(iso));
+  const mins = (s: number) => {
+    const m = Math.round(s / 60);
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  };
+  const open = t.legs.filter((l) => l.open).length;
+  return [
+    `${who} ${names.length > 1 ? 'need' : 'needs'} a ride: ${t.origin} to ${t.destination}, ${day}.`,
+    `${t.orgName} is looking for ${open === 1 ? 'a volunteer driver for 1 leg' : `volunteer drivers for ${open} legs`}. The trip is a relay: each volunteer drives one leg and hands over to the next driver.`,
+    '',
+    ...t.legs.map((l) => `Leg ${l.seq}: ${l.from} → ${l.to}\n${time(l.departAt)} to ${time(l.arriveAt, true)} · ${formatMiles(l.distanceM)} · about ${mins(l.durationS)} · ${l.open ? 'DRIVER NEEDED' : 'covered'}`),
+    '',
+    `Can you help? Offer here: ${url}`,
+  ].join('\n');
+}
 
 const STATE_NOTE = {
   open: 'The page is asking for drivers.',
@@ -22,6 +47,17 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [textCopied, setTextCopied] = useState(false);
+  // What the public sees, to write the post from. Its address is the link's, under /api/public.
+  const publicPath = s?.enabled && s.url ? `/public${new URL(s.url).pathname}` : null;
+  const shown = useQuery({ queryKey: ['share-public', publicPath], queryFn: () => api<PublicTransport>(publicPath!), enabled: Boolean(publicPath), refetchInterval: 60_000 });
+  const text = shown.data && s?.url && shown.data.state === 'open' ? postText(shown.data, s.url) : null;
+  const copyText = async () => {
+    if (!text) return;
+    await navigator.clipboard.writeText(text).catch(() => undefined);
+    setTextCopied(true);
+    setTimeout(() => setTextCopied(false), 6000);
+  };
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [said, setSaid] = useState('');
@@ -113,11 +149,12 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
             >
               {copied ? 'Copied' : 'Copy link'}
             </Button>
-            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(s.url)}`} target="_blank" rel="noopener noreferrer">
+            {/* Facebook does not let a link fill in the words of a post, so they are copied ready to paste. */}
+            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(s.url)}`} target="_blank" rel="noopener noreferrer" onClick={() => void copyText()}>
               <Button small>Share on Facebook</Button>
             </a>
             {typeof navigator.share === 'function' && (
-              <Button small variant="secondary" onClick={() => navigator.share({ url: s.url! }).catch(() => undefined)}>
+              <Button small variant="secondary" onClick={() => navigator.share(text ? { text } : { url: s.url! }).catch(() => undefined)}>
                 Share another way…
               </Button>
             )}
@@ -125,6 +162,22 @@ export function SharePanel({ url, live, readOnly, onChanged }: { url: string; li
               See the page
             </a>
           </div>
+          {text && (
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-slate-700">Words for your post, with every leg</p>
+                <Button small variant="secondary" onClick={() => void copyText()}>
+                  {textCopied ? 'Copied' : 'Copy post text'}
+                </Button>
+              </div>
+              <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-50 p-3 font-sans text-xs leading-relaxed text-slate-700 ring-1 ring-slate-200">{text}</pre>
+              <p className={`mt-1 text-xs ${textCopied ? 'font-medium text-brand-700' : 'text-slate-500'}`}>
+                {textCopied
+                  ? 'Copied. Paste it into your post (Ctrl+V, or ⌘V on a Mac).'
+                  : 'Facebook only shows a title, a line or two and the picture from the link. “Share on Facebook” copies these words so you can paste them into the post.'}
+              </p>
+            </div>
+          )}
           {!readOnly && (
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Pickup shown as" hint="Town only. The address stays private.">

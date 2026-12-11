@@ -878,7 +878,7 @@ export function formatPhone(phone: string | null | undefined): string {
 }
 
 /** Pages anyone can read without logging in. They hold no personal data and no secrets in their addresses. */
-export const PUBLIC_PATHS = ['/', '/features', '/how-it-works', '/privacy', '/terms'] as const;
+export const PUBLIC_PATHS = ['/', '/features', '/demo', '/how-it-works', '/privacy', '/terms'] as const;
 
 /**
  * The visitor counter for the public pages of one particular site. These identifiers appear in

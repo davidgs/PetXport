@@ -14,7 +14,7 @@ import { Orgs } from './pages/Orgs';
 import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
 import { Share } from './pages/Share';
-import { Features, Guide, Landing } from './pages/Site';
+import { Features, Guide, Landing, Demos } from './pages/Site';
 import { Transport } from './pages/Transport';
 import { TransportNew } from './pages/TransportNew';
 import { Spinner } from './components/ui';
@@ -57,6 +57,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/about" element={<Navigate to="/" replace />} />
           <Route path="/features" element={<Features />} />
           <Route path="/how-it-works" element={<Guide />} />
+          <Route path="/demo" element={<Demos />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/forgot" element={<Forgot />} />

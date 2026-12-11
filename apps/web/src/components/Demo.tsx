@@ -13,7 +13,7 @@ import { useEffect, useState } from 'react';
  * /public/demo were supplied for this demo; the transport itself never ran.
  */
 
-const PLACES = [
+export const PLACES = [
   { name: 'Charlotte, NC', x: 62, y: 246 },
   { name: 'Greensboro, NC', x: 138, y: 192 },
   { name: 'South Hill, VA', x: 222, y: 152 },
@@ -21,15 +21,15 @@ const PLACES = [
   { name: 'Washington, DC', x: 338, y: 44 },
 ] as const;
 
-const LEGS = [
+export const LEGS = [
   { driver: 'David', photo: '/demo/david.webp', leaves: '8:00 am' },
   { driver: 'Jane', photo: '/demo/jane.webp', leaves: '9:50 am' },
   { driver: 'John', photo: '/demo/john.webp', leaves: '11:40 am' },
   { driver: 'Jill', photo: '/demo/jill.webp', leaves: '1:30 pm' },
 ] as const;
 
-const BRUNO = '/demo/bruno.webp';
-const BRUNO_PHOTO = '/demo/bruno-photo.webp';
+export const BRUNO = '/demo/bruno.webp';
+export const BRUNO_PHOTO = '/demo/bruno-photo.webp';
 
 const STEPS = [
   { title: 'Start with the animal', text: 'Add Bruno to your list, with his picture and notes, as soon as you know he needs a ride.', ms: 3800 },
