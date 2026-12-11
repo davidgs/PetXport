@@ -1,5 +1,5 @@
 import { PUBLIC_PATHS, STATCOUNTER } from '@petxport/shared';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -16,6 +16,7 @@ import { HttpError, forbidden, notFound, requireUser } from './lib/http.js';
 import { adminRoutes } from './routes/admin.js';
 import { authRoutes } from './routes/auth.js';
 import { animalRoutes } from './routes/animals.js';
+import { publicShareRoutes, publicView, shareRoutes, shareUrl } from './routes/share.js';
 import { chatRoutes, chatSocket } from './routes/chat.js';
 import { driverRoutes } from './routes/drivers.js';
 import { orgRoutes } from './routes/orgs.js';
@@ -136,6 +137,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(adminRoutes);
   await app.register(securityRoutes);
   await app.register(webhookRoutes);
+  await app.register(publicShareRoutes);
   await app.register(chatSocket);
 
   // Everything below /api/o/:slug runs inside one organization.
@@ -169,6 +171,7 @@ export async function buildApp(): Promise<FastifyInstance> {
       await scoped.register(transportRoutes);
       await scoped.register(chatRoutes);
       await scoped.register(animalRoutes);
+      await scoped.register(shareRoutes);
     },
     { prefix: '/api/o/:slug' },
   );
@@ -177,6 +180,45 @@ export async function buildApp(): Promise<FastifyInstance> {
   const webDist = path.join(repoRoot, 'apps/web/dist');
   if (existsSync(path.join(webDist, 'index.html'))) {
     await app.register(fastifyStatic, { root: webDist, wildcard: false });
+    // A shared transport's page is the same app, but Facebook and the like never run it: they read
+    // the title, description and picture straight from the HTML, so those are written in here.
+    const indexHtml = readFileSync(path.join(webDist, 'index.html'), 'utf8');
+    const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    app.get('/s/:slug/:token', async (req, reply) => {
+      const { slug, token } = req.params as { slug: string; token: string };
+      const view = await publicView(slug, token).catch(() => null);
+      let html = indexHtml;
+      if (view) {
+        const names = view.animals.map((a) => a.name);
+        const who = names.length === 0 ? 'A pet' : names.length <= 2 ? names.join(' and ') : `${names[0]} and ${names.length - 1} friends`;
+        const open = view.legs.filter((l) => l.open).length;
+        const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: view.timezone }).format(new Date(view.departAt));
+        const title = view.state === 'open' ? `${who} ${names.length > 1 ? 'need' : 'needs'} a ride: ${view.origin} to ${view.destination}` : `${view.title} · ${view.orgName}`;
+        const description =
+          view.state === 'open'
+            ? `${view.orgName} needs ${open === 1 ? 'a volunteer driver for 1 leg' : `volunteer drivers for ${open} legs`} on ${when}. Each leg is a couple of hours. Can you help?`
+            : view.state === 'filled'
+              ? `Every leg of this transport has a driver. Thank you to everyone who offered.`
+              : `This transport is no longer looking for drivers.`;
+        const picture = view.animals.find((a) => a.photo)?.photo;
+        const image = picture ? `${env.appUrl}${picture}` : `${env.appUrl}/icon-512.png`;
+        const tags = [
+          `<meta property="og:title" content="${attr(title)}" />`,
+          `<meta property="og:description" content="${attr(description)}" />`,
+          `<meta property="og:type" content="website" />`,
+          `<meta property="og:url" content="${attr(shareUrl(slug, token))}" />`,
+          `<meta property="og:site_name" content="PetXport" />`,
+          `<meta property="og:image" content="${attr(image)}" />`,
+          `<meta name="twitter:card" content="summary" />`,
+          `<meta name="description" content="${attr(description)}" />`,
+        ].join('\n    ');
+        html = html
+          .replace(/\s*<meta (?:property="og:[^"]*"|name="description")[^>]*>/g, '')
+          .replace(/<title>[^<]*<\/title>/, `<title>${attr(title)}</title>\n    ${tags}`);
+      }
+      // Not indexed by search engines: the link is for the people it is shared with.
+      return reply.header('X-Robots-Tag', 'noindex').header('Cache-Control', 'no-cache').type('text/html; charset=utf-8').send(html);
+    });
     app.setNotFoundHandler((req, reply) => {
       if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.status(404).send({ error: 'Not found' });
       return reply.sendFile('index.html');

@@ -1,4 +1,4 @@
-import { ANIMAL_SIZES, ANIMAL_SIZE_LABELS, SMS_DISCLOSURE, formatPhone, type AnimalSize, type Driver, type Place } from '@petxport/shared';
+import { ANIMAL_SIZES, ANIMAL_SIZE_LABELS, MAX_VEHICLES, SMS_DISCLOSURE, formatPhone, type AnimalSize, type Driver, type Place } from '@petxport/shared';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { PlaceSearch } from './PlaceSearch';
 import { Button, Checkbox, ErrorNote, Field, Input, Select, Textarea } from './ui';
@@ -12,6 +12,7 @@ export interface DriverFormValues {
   maxMiles: string;
   availability: string;
   vehicle: string;
+  vehicles: { id?: string; make: string; model: string; color: string; plate: string }[];
   crateCapacity: string;
   maxAnimalSize: AnimalSize | '';
   notes: string;
@@ -29,6 +30,7 @@ export const emptyDriver = (): DriverFormValues => ({
   maxMiles: '',
   availability: '',
   vehicle: '',
+  vehicles: [],
   crateCapacity: '',
   maxAnimalSize: '',
   notes: '',
@@ -53,6 +55,7 @@ export const fromDriver = (d: Driver): DriverFormValues => ({
   maxMiles: d.maxMiles?.toString() ?? '',
   availability: d.availability ?? '',
   vehicle: d.vehicle ?? '',
+  vehicles: d.vehicles.map((c) => ({ ...c, plate: c.plate ?? '' })),
   crateCapacity: d.crateCapacity?.toString() ?? '',
   maxAnimalSize: d.maxAnimalSize ?? '',
   notes: d.notes ?? '',
@@ -77,6 +80,7 @@ export const toProfileBody = (v: DriverFormValues) => ({
   maxMiles: v.maxMiles ? Number(v.maxMiles) : null,
   availability: v.availability,
   vehicle: v.vehicle,
+  vehicles: v.vehicles,
   crateCapacity: v.crateCapacity ? Number(v.crateCapacity) : null,
   maxAnimalSize: v.maxAnimalSize || null,
   notes: v.notes,
@@ -167,9 +171,48 @@ export function DriverForm({
           </Select>
         </Field>
       </div>
+      <fieldset className="space-y-3">
+        <legend className="text-sm font-medium text-slate-700">{v.vehicles.length > 1 ? 'Vehicles' : 'Vehicle'}</legend>
+        <p className="!mt-1 text-xs text-slate-500">
+          {self ? 'Shown to the coordinator and the other drivers on a transport, so they know what to look for at a hand-off.' : 'Shown to the other drivers on a transport, so they know what to look for at a hand-off.'}
+        </p>
+        {v.vehicles.map((car, i) => {
+          const change = (key: 'make' | 'model' | 'color' | 'plate', value: string) =>
+            set('vehicles', v.vehicles.map((c, j) => (j === i ? { ...c, [key]: value } : c)));
+          return (
+            <div key={i} className="rounded-lg p-3 ring-1 ring-slate-200">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-700">{v.vehicles.length > 1 ? (i === 0 ? 'Main vehicle' : 'Second vehicle') : self ? 'Your vehicle' : 'Their vehicle'}</span>
+                <button type="button" className="text-sm text-brand-700 hover:underline" onClick={() => set('vehicles', v.vehicles.filter((_, j) => j !== i))}>
+                  Remove
+                </button>
+              </div>
+              <div className="grid items-end gap-3 sm:grid-cols-4">
+                <Field label="Make">
+                  <Input required maxLength={60} value={car.make} onChange={(e) => change('make', e.target.value)} placeholder="Subaru" />
+                </Field>
+                <Field label="Model">
+                  <Input required maxLength={60} value={car.model} onChange={(e) => change('model', e.target.value)} placeholder="Outback" />
+                </Field>
+                <Field label="Color">
+                  <Input required maxLength={40} value={car.color} onChange={(e) => change('color', e.target.value)} placeholder="Blue" />
+                </Field>
+                <Field label="License plate">
+                  <Input maxLength={20} autoCapitalize="characters" value={car.plate} onChange={(e) => change('plate', e.target.value)} placeholder="Optional" />
+                </Field>
+              </div>
+            </div>
+          );
+        })}
+        {v.vehicles.length < MAX_VEHICLES && (
+          <Button type="button" small variant="secondary" onClick={() => set('vehicles', [...v.vehicles, { make: '', model: '', color: '', plate: '' }])}>
+            {v.vehicles.length === 0 ? 'Add a vehicle' : 'Add a second vehicle'}
+          </Button>
+        )}
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Vehicle">
-          <Input name="vehicle" value={v.vehicle} onChange={(e) => set('vehicle', e.target.value)} placeholder="Blue Subaru Outback" />
+        <Field label="Anything else about the vehicle (optional)">
+          <Input name="vehicle" value={v.vehicle} onChange={(e) => set('vehicle', e.target.value)} placeholder="Seats fold flat, roof box" />
         </Field>
         <Field label="Usual availability">
           <Input name="availability" value={v.availability} onChange={(e) => set('availability', e.target.value)} placeholder="Weekends, some Friday afternoons" />

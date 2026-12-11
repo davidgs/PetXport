@@ -8,17 +8,55 @@ import {
   type Driver,
   type DriverHistory,
   type DriverProfileInput,
+  type Vehicle,
+  type VehicleInput,
 } from '@petxport/shared';
-import { and, desc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { shownName, withOrg, type Tx } from '../db/client.js';
 import { env } from '../env.js';
-import { driverProfiles, legs, memberships, transports, users } from '../db/schema.js';
+import { driverProfiles, legs, memberships, transports, users, vehicles } from '../db/schema.js';
 import { badRequest, notFound, orgCtx, parse, photoPath, requireManage, type OrgCtx } from '../lib/http.js';
 import { enqueue, registerJob } from '../lib/jobs.js';
 import { getProvider } from '../routing/index.js';
 import { addMember, sendInvite } from './orgs.js';
+
+const vehicleColumns = { id: vehicles.id, make: vehicles.make, model: vehicles.model, color: vehicles.color, plate: vehicles.plate };
+
+/** Each person's cars in this organization, oldest first: the first is the one assumed unless they say otherwise. */
+export async function vehiclesOf(tx: Tx, userIds: string[]): Promise<Map<string, Vehicle[]>> {
+  const byUser = new Map<string, Vehicle[]>();
+  if (userIds.length === 0) return byUser;
+  const rows = await tx
+    .select({ userId: vehicles.userId, ...vehicleColumns })
+    .from(vehicles)
+    .where(inArray(vehicles.userId, userIds))
+    .orderBy(asc(vehicles.createdAt), asc(vehicles.id));
+  for (const { userId, ...v } of rows) byUser.set(userId, [...(byUser.get(userId) ?? []), v]);
+  return byUser;
+}
+
+/** Makes the person's list of cars match what was sent: changed, added, and removed. */
+async function saveVehicles(tx: Tx, c: OrgCtx, userId: string, list: VehicleInput[]): Promise<void> {
+  const mine = await tx.select(vehicleColumns).from(vehicles).where(eq(vehicles.userId, userId));
+  const kept = new Set<string>();
+  const same = (a: Omit<VehicleInput, 'id'>, b: Vehicle) => a.make === b.make && a.model === b.model && a.color === b.color && (a.plate ?? null) === b.plate;
+  // Oldest first is the order they are shown in, so new ones are stamped a moment apart.
+  let n = 0;
+  for (const { id: sentId, ...car } of list) {
+    // A car sent without its id (the form was saved twice) is the same car, so a driver's choice of it for a transport survives.
+    const id = mine.find((v) => v.id === sentId && !kept.has(v.id))?.id ?? mine.find((v) => !kept.has(v.id) && same(car, v))?.id;
+    if (id) {
+      kept.add(id);
+      await tx.update(vehicles).set(car).where(eq(vehicles.id, id));
+    } else {
+      await tx.insert(vehicles).values({ ...car, orgId: c.org.id, userId, createdAt: new Date(Date.now() + n++) });
+    }
+  }
+  const gone = mine.filter((v) => !kept.has(v.id)).map((v) => v.id);
+  if (gone.length > 0) await tx.delete(vehicles).where(inArray(vehicles.id, gone));
+}
 
 /** Swaps the stored date for the picture's address. Like the name, it is not shown until the invitation is accepted. */
 function withPhoto<T extends { userId: string; photoAt: Date | null; memberStatus: string }>(c: OrgCtx, row: T): Omit<T, 'photoAt'> & { photo: string | null } {
@@ -65,12 +103,13 @@ function driverSelect(tx: Tx, c: OrgCtx) {
 }
 
 /** Creates or updates a profile. An address without coordinates is geocoded in the background. */
-async function saveProfile(tx: Tx, c: OrgCtx, userId: string, input: DriverProfileInput, self = false): Promise<void> {
+export async function saveProfile(tx: Tx, c: OrgCtx, userId: string, input: DriverProfileInput, self = false): Promise<void> {
   const [existing] = await tx.select().from(driverProfiles).where(eq(driverProfiles.userId, userId));
   const values: Partial<typeof driverProfiles.$inferInsert> = {};
   for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) (values as Record<string, unknown>)[key] = value;
+    if (value !== undefined && key !== 'vehicles') (values as Record<string, unknown>)[key] = value;
   }
+  if (input.vehicles) await saveVehicles(tx, c, userId, input.vehicles);
   if (!self) {
     // Text messages cost money and need consent: only the person themself can switch them on,
     // and changing someone's number for them switches texts off until they confirm.
@@ -148,7 +187,11 @@ export async function driverRoutes(app: FastifyInstance): Promise<void> {
   app.get('/drivers', async (req): Promise<Driver[]> => {
     const c = orgCtx(req);
     requireManage(c);
-    return (await c.db((tx) => driverSelect(tx, c).orderBy(users.name))).map((d) => withPhoto(c, d));
+    return c.db(async (tx) => {
+      const rows = await driverSelect(tx, c).orderBy(users.name);
+      const cars = await vehiclesOf(tx, rows.map((d) => d.userId));
+      return rows.map((d) => ({ ...withPhoto(c, d), vehicles: cars.get(d.userId) ?? [] }));
+    });
   });
 
   app.post('/drivers', { config: { rateLimit: { max: env.isTest ? 100_000 : 30, timeWindow: '1 minute' } } }, async (req) => {
@@ -249,7 +292,8 @@ export async function driverRoutes(app: FastifyInstance): Promise<void> {
     if (userId !== c.user.id) requireManage(c);
     const [found] = await c.db((tx) => driverSelect(tx, c).where(eq(driverProfiles.userId, userId)));
     if (!found) throw notFound('No driver profile yet.');
-    const row = withPhoto(c, found);
+    const cars = await c.db((tx) => vehiclesOf(tx, [userId]));
+    const row = { ...withPhoto(c, found), vehicles: cars.get(userId) ?? [] };
     // Coordinators' notes about a driver are not shown to that driver.
     return c.canManage ? row : { ...row, notes: null };
   });

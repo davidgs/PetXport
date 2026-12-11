@@ -195,6 +195,54 @@ describe('planning a transport from request to completion', () => {
     expect(reminders.rowCount).toBe(10); // a day before and two hours before, for each of five legs
   });
 
+  it('shows the car to look for, and lets a driver with two say which they are bringing', async () => {
+    const T = `${O}/transports/${transportId}`;
+    const d = drivers[1]!;
+    const other = drivers[2]!;
+    const myLegs = (t: any) => t.legs.filter((l: any) => l.driver?.userId === d.userId);
+    expect(myLegs(await cora.ok('GET', T)).map((l: any) => l.vehicle)).toEqual([null]);
+
+    // The form always sends the whole profile, so the test does too.
+    const save = async (vehicles: unknown[]) => {
+      const me = await d.agent.ok('GET', `${O}/drivers/${d.userId}`);
+      return d.agent.req('PUT', `${O}/drivers/${d.userId}`, { phone: me.phone, homeAddress: me.homeAddress, homeLat: me.homeLat, homeLng: me.homeLng, maxMiles: me.maxMiles, vehicles });
+    };
+    const subaru = { make: 'Subaru', model: 'Outback', color: 'Blue', plate: 'ABC-1234' };
+    const van = { make: 'Ford', model: 'Transit', color: 'White' };
+    expect((await save([subaru])).status).toBe(200);
+    let me = await d.agent.ok('GET', `${O}/drivers/${d.userId}`);
+    expect(me).toMatchObject({ phone: '919-555-0100', homeLat: 37.2, vehicles: [subaru] });
+    // With one car on the profile there is nothing to choose: it is the one shown.
+    expect(myLegs(await other.agent.ok('GET', T))[0].vehicle).toMatchObject(subaru);
+
+    // A second car, with no plate. Make, model and color are needed; a third car is not taken.
+    expect((await save([{ ...subaru, id: me.vehicles[0].id }, { make: 'Ford', model: 'Transit' }])).status).toBe(400);
+    expect((await save([subaru, van, van])).status).toBe(400);
+    expect((await save([{ ...subaru, id: me.vehicles[0].id }, van])).status).toBe(200);
+    me = await d.agent.ok('GET', `${O}/drivers/${d.userId}`);
+    expect(me.vehicles).toMatchObject([subaru, { ...van, plate: null }]);
+    const [first, second] = me.vehicles;
+    expect((await cora.ok('GET', `${O}/drivers`)).find((x: any) => x.userId === d.userId).vehicles).toHaveLength(2);
+
+    // The first is assumed until the driver says otherwise, for this transport.
+    let mine = await d.agent.ok('GET', T);
+    expect(mine.viewer.vehicles).toHaveLength(2);
+    expect(myLegs(mine)[0].vehicle.id).toBe(first.id);
+    await d.agent.ok('PUT', `${T}/vehicle`, { vehicleId: second.id });
+    expect(myLegs(await cora.ok('GET', T))[0].vehicle).toMatchObject({ id: second.id, make: 'Ford', plate: null });
+    // Nobody can bring someone else's car, and only someone driving a leg has a choice to make.
+    expect((await other.agent.req('PUT', `${T}/vehicle`, { vehicleId: second.id })).status).toBe(404);
+    expect((await cora.req('PUT', `${T}/vehicle`, { vehicleId: second.id })).status).toBe(404);
+
+    // Saving the profile again, as the form does without reloading, keeps the choice.
+    expect((await save([subaru, van])).status).toBe(200);
+    expect(myLegs(await cora.ok('GET', T))[0].vehicle.id).toBe(second.id);
+    // Selling the van leaves the other car.
+    expect((await save([subaru])).status).toBe(200);
+    expect(myLegs(await cora.ok('GET', T))[0].vehicle).toMatchObject(subaru);
+    expect((await other.agent.ok('GET', T)).viewer.vehicles).toEqual([]);
+  });
+
   it('reopens a leg when its driver steps down', async () => {
     outbox.length = 0;
     await drivers[4]!.agent.ok('DELETE', `${O}/transports/${transportId}/legs/${legs[4].id}/offers/mine`);

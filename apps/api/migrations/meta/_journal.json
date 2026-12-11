@@ -78,6 +78,20 @@
       "when": 1796314870816,
       "tag": "0010_dry_odin",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797019100761,
+      "tag": "0011_sweet_the_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797019331536,
+      "tag": "0012_glossy_cassandra_nova",
+      "breakpoints": true
     }
   ]
 }

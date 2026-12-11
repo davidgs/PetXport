@@ -354,9 +354,12 @@ export function Features() {
         title="Your drivers, and finding the right one"
         items={[
           ['Driver list', 'Phone number, home area, how far each person will drive, usual availability, vehicle, crate capacity and the largest animal they can take.'],
+          ['The car to look for', 'Drivers list the make, model and color of their car, and the license plate if they wish. Someone with two cars says which one they are bringing to each transport, and the people meeting them see it on the itinerary.'],
           ['Easy invitations', 'Paste a list of email addresses, add people one at a time, or import a spreadsheet saved as CSV. Each person gets a link to set up their own account.'],
           ['Suggested drivers', 'For each open leg, PetXport shows which active drivers live within their own driving range of it.'],
           ['Requests and offers', 'Send a request to the drivers you choose. They offer to take a leg with one tap, and you confirm one. You can also assign a driver directly.'],
+          ['Public “drivers needed” page', 'Short of drivers? Switch on a public page for one transport and post the link on Facebook or anywhere else. It shows the animal’s name and picture, the towns, the date and the legs still open. Addresses, phone numbers, names and notes stay private.'],
+          ['New volunteers, on your say-so', 'Someone who sees the post can offer to help. Their details come to you, and they see nothing more until you invite them to the team.'],
           ['Drivers stay in control', 'A volunteer can pause requests without leaving the team, and withdraw an offer if their plans change.'],
           ['Coordinator notes', 'Keep private notes about a driver that only coordinators can see.'],
           ['Faces to look for', 'Volunteers can add a picture of themselves, shown to the people they will meet at a hand-off.'],
@@ -557,6 +560,14 @@ export function Guide() {
                 </p>,
               ],
               [
+                'Still short? Ask in public',
+                <p>
+                  On the transport, choose <B>Create public page</B> and post the link on Facebook or in your transport groups. It shows the animal,
+                  the towns, the date and the open legs, never addresses or phone numbers. Anyone who offers appears on the transport; choose{' '}
+                  <B>Invite to the team</B> and they are emailed a link to join and sign up for a leg.
+                </p>,
+              ],
+              [
                 'Confirm who drives',
                 <p>
                   Offers appear on each leg as they come in. Confirm one, and the others are told that leg is taken. You can also assign a driver
@@ -600,7 +611,9 @@ export function Guide() {
               'Fill in your profile',
               <p>
                 Add your home address, how far you are willing to drive, your vehicle and what size of animal you can carry. This is how
-                coordinators know which legs to ask you about. A picture of yourself helps the driver you are meeting spot you.
+                coordinators know which legs to ask you about. A picture of yourself, and the make, model and color of your car, help the driver you
+                are meeting spot you. The license plate is optional. If you have two cars, list both and say on each transport which one you are
+                bringing.
               </p>,
             ],
             [
@@ -719,6 +732,14 @@ export function Guide() {
             <p>
               The coordinators and the drivers on that transport, the same people as its chat. Photos are made smaller on the phone before they are
               sent, which also removes the hidden record of where they were taken. A driver can remove their own photo, and a coordinator can remove any.
+            </p>
+          </Faq>
+          <Faq q="Can we ask for drivers on Facebook?">
+            <p>
+              Yes. On a transport, choose <B>Create public page</B>, then <B>Share on Facebook</B> or copy the link and post it wherever you like. The
+              page shows the animals' names and pictures, the towns, the date and which legs need a driver, and nothing private. People who answer are
+              listed on the transport for a coordinator to invite or turn down. The page stops asking once every leg is covered, and you can switch it
+              off whenever you want.
             </p>
           </Faq>
           <Faq q="Is there a record of past transports?">
