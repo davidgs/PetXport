@@ -236,6 +236,24 @@ export const driverProfiles = pgTable(
   (t) => [uniqueIndex('driver_profiles_org_user_idx').on(t.orgId, t.userId)],
 );
 
+/** A car a driver may turn up in, so the people at a hand-off know what to look for. */
+export const vehicles = pgTable(
+  'vehicles',
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    make: text('make').notNull(),
+    model: text('model').notNull(),
+    color: text('color').notNull(),
+    plate: text('plate'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('vehicles_org_user_idx').on(t.orgId, t.userId)],
+);
+
 export const transports = pgTable(
   'transports',
   {
@@ -253,12 +271,42 @@ export const transports = pgTable(
     distanceM: integer('distance_m').notNull(),
     durationS: integer('duration_s').notNull(),
     notes: text('notes'),
+    /** Whether the public "drivers needed" page is switched on. The token is its address and is kept when sharing is switched off. */
+    shareEnabled: boolean('share_enabled').notNull().default(false),
+    shareToken: text('share_token'),
+    /** The two ends of the trip as the public page names them: the town only, never the address. */
+    shareOrigin: text('share_origin'),
+    shareDest: text('share_dest'),
+    /** Towns already looked up for hand-off points, keyed by "lat,lng", so the public page never shows a hand-off's exact place. */
+    shareTowns: jsonb('share_towns').$type<Record<string, string>>().notNull().default({}),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
     createdAt: createdAt(),
   },
-  (t) => [index('transports_org_depart_idx').on(t.orgId, t.departAt)],
+  (t) => [index('transports_org_depart_idx').on(t.orgId, t.departAt), uniqueIndex('transports_share_token_idx').on(t.shareToken)],
+);
+
+/** Someone outside the organization offering to help, sent from a transport's public page. A coordinator decides what happens next. */
+export const shareResponses = pgTable(
+  'share_responses',
+  {
+    id: id(),
+    orgId: orgId(),
+    transportId: uuid('transport_id')
+      .notNull()
+      .references(() => transports.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    phone: text('phone'),
+    message: text('message'),
+    /** Ids of the legs the person said they could drive. */
+    legIds: jsonb('leg_ids').$type<string[]>().notNull().default([]),
+    /** new, invited or dismissed */
+    status: text('status').notNull().default('new'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('share_responses_transport_idx').on(t.transportId)],
 );
 
 /**
@@ -314,6 +362,8 @@ export const legs = pgTable(
     arriveAt: ts('arrive_at').notNull(),
     geometry: jsonb('geometry').notNull().$type<[number, number][]>(),
     driverId: uuid('driver_id').references(() => users.id, { onDelete: 'set null' }),
+    /** The car the driver said they will use. Only counts while it belongs to the leg's current driver. */
+    vehicleId: uuid('vehicle_id').references(() => vehicles.id, { onDelete: 'set null' }),
     status: legStatusEnum('status').notNull().default('open'),
   },
   (t) => [uniqueIndex('legs_transport_seq_idx').on(t.transportId, t.seq), index('legs_driver_idx').on(t.driverId)],

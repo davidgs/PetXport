@@ -6,6 +6,7 @@ import {
   formatDuration,
   formatMiles,
   formatPhone,
+  vehicleLabel,
   type Driver,
   type Leg,
   type Place,
@@ -22,8 +23,9 @@ import { Avatar } from '../components/Avatar';
 import { Chat } from '../components/Chat';
 import { HandoffPicker } from '../components/HandoffPicker';
 import { RouteMap } from '../components/RouteMap';
+import { SharePanel } from '../components/SharePanel';
 import { Badge, Button, Card, Checkbox, ErrorNote, Field, Input, Modal, Notice, Select, Spinner, StatusBadge, Textarea } from '../components/ui';
-import { api, errorMessage, useOrgPath } from '../lib/api';
+import { api, errorMessage, useOrg, useOrgPath } from '../lib/api';
 import { fmtDate, fmtDateTime, fmtTime, mapsLinks, relativeTime, toLocalInput } from '../lib/format';
 import { prepareSnapshot } from '../lib/photo';
 import { useShareLocation } from '../lib/shareLocation';
@@ -251,7 +253,7 @@ function LegCard({
   /** Where the animal was last reported on this leg, when its driver is sharing. */
   position: LegPosition | null;
 }) {
-  const { apiBase } = useOrgPath();
+  const { apiBase, slug } = useOrgPath();
   const { viewer } = t;
   const legUrl = `${apiBase}/transports/${t.id}/legs/${leg.id}`;
   const mine = leg.driver?.userId === viewer.userId;
@@ -313,6 +315,37 @@ function LegCard({
           </p>
         ) : (
           <p className="text-slate-500">No driver yet.</p>
+        )}
+        {leg.driver && leg.vehicle && (
+          <p className="mt-1 text-slate-600">
+            <span className="text-slate-500">{mine ? 'You are bringing: ' : 'Look for: '}</span>
+            <span className="font-medium text-slate-900">{vehicleLabel(leg.vehicle)}</span>
+            {leg.vehicle.plate && <span> · plate {leg.vehicle.plate}</span>}
+          </p>
+        )}
+        {mine && live && viewer.vehicles.length > 1 && (
+          <label className="no-print mt-2 flex flex-wrap items-center gap-2 text-slate-600">
+            Which vehicle will you use?
+            <Select
+              className="!w-auto"
+              value={leg.vehicle?.id ?? ''}
+              onChange={(e) => act(() => api(`${apiBase}/transports/${t.id}/vehicle`, { method: 'PUT', body: { vehicleId: e.target.value } }))}
+            >
+              {viewer.vehicles.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {vehicleLabel(c)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        )}
+        {mine && live && viewer.vehicles.length === 0 && (
+          <p className="no-print mt-1 text-slate-500">
+            <Link to={`/o/${slug}/profile`} className="text-brand-700 hover:underline">
+              Add your vehicle to your profile
+            </Link>{' '}
+            so the others know what to look for.
+          </p>
         )}
 
         {mine && (
@@ -564,6 +597,7 @@ export function Transport() {
     refetchInterval: 30_000,
   });
   const canManage = t?.viewer.canManage ?? false;
+  const observer = useOrg().data?.observer ?? false;
   // While the transport is under way, the crew sees where the animal is, if its driver is sharing.
   const watching = Boolean(t?.viewer.isCrew && t.status === 'in_progress');
   const positions = useQuery({
@@ -683,6 +717,8 @@ export function Transport() {
           </p>
         )}
       </div>
+
+      {canManage && tab === 'plan' && <SharePanel url={`${apiBase}/transports/${id}/share`} live={live} readOnly={observer} onChanged={refresh} />}
 
       {t.viewer.isCrew && (
         <div className="no-print flex gap-1 rounded-lg bg-slate-200/70 p-0.5 text-sm sm:w-fit">

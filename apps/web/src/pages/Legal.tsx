@@ -118,7 +118,7 @@ export function Privacy() {
         </li>
         <li>
           <strong>Driver profile:</strong> phone number, home address and its map location, how far you are willing to drive, your availability, your
-          vehicle and crate capacity, and your notification choices. Coordinators may also keep notes about a driver for their own organization.
+          vehicle (make, model and color, and the license plate if you choose to give it), crate capacity, and your notification choices. Coordinators may also keep notes about a driver for their own organization.
         </li>
         <li>
           <strong>Transport information:</strong> pick-up, hand-off and drop-off places, dates and times, details of the animals, which driver has
@@ -126,6 +126,10 @@ export function Privacy() {
         </li>
         <li>
           <strong>Messages:</strong> what you write in a transport's chat.
+        </li>
+        <li>
+          <strong>Offers of help from a public page:</strong> if you fill in the form on a transport's public "drivers needed" page, your name,
+          email address, phone number if you give it, your message and the legs you offered for.
         </li>
         <li>
           <strong>Sign-in and security records:</strong> a session cookie, passkey public keys if you add a passkey, one-time sign-in codes, and
@@ -163,13 +167,24 @@ export function Privacy() {
           and your picture if you added one.
         </li>
         <li>
-          <strong>Other people on the same transport</strong> can see your name, picture and phone number, the leg you are driving, and what you write in that
+          <strong>Other people on the same transport</strong> can see your name, picture and phone number, the leg you are driving, the vehicle you are bringing, and what you write in that
           transport's chat, so hand-offs can be arranged. If you switch on location sharing during your leg, they and the coordinators can also see
           where you are until the hand-off. Photos you add to your leg, for example at a hand-off, are shown to the same people and kept with
           the transport's record; where a photo was taken is removed before it is sent.
         </li>
         <li>
           <strong>Other organizations</strong> cannot see anything about you, even if you volunteer for more than one.
+        </li>
+        <li>
+          <strong>Anyone with the link, when a coordinator shares a transport publicly.</strong> A coordinator can switch on a public "drivers
+          needed" page for a transport, for example to post on Facebook. That page shows the organization's name, the animals' names, kind, size and
+          pictures, the towns the trip starts in, changes drivers in and ends in, the date and times, and which legs still need a driver. It does not
+          show street addresses or the exact meeting places, anyone's name, phone number or picture, notes about the animals, or the chat. The
+          coordinator can switch it off at any time, and it stops asking for help by itself when the transport is full, finished or cancelled.
+        </li>
+        <li>
+          <strong>If you offer help from a public page,</strong> what you enter goes to the coordinators of that organization and nobody else. They
+          may contact you or invite you to join their team, and can delete your details; ask them, or us, if you want that done.
         </li>
         <li>
           <strong>The people who run PetXport</strong> can look at an organization's information, including its drivers, transports and chat, when

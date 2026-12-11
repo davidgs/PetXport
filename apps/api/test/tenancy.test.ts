@@ -161,6 +161,8 @@ describe('organization isolation', () => {
       'leg_positions',
       'animal_photos',
       'leg_photos',
+      'share_responses',
+      'vehicles',
     ];
 
     it('the app role cannot bypass row-level security', async () => {

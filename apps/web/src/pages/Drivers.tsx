@@ -1,4 +1,4 @@
-import { formatPhone, type Driver } from '@petxport/shared';
+import { formatPhone, vehicleLabel, type Driver } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
@@ -235,7 +235,7 @@ export function Drivers() {
                 </div>
               )}
               <div className="text-slate-500">
-                {[d.maxMiles && `up to ${d.maxMiles} mi`, d.vehicle, d.crateCapacity != null && `${d.crateCapacity} crates`, d.availability].filter(Boolean).join(' · ')}
+                {[d.maxMiles && `up to ${d.maxMiles} mi`, ...d.vehicles.map((c) => `${vehicleLabel(c)}${c.plate ? ` (${c.plate})` : ''}`), d.vehicle, d.crateCapacity != null && `${d.crateCapacity} crates`, d.availability].filter(Boolean).join(' · ')}
               </div>
               <div className="text-slate-500">
                 {d.legsDriven === 0 ? 'Has not driven a leg yet' : `${d.legsDriven} ${d.legsDriven === 1 ? 'leg' : 'legs'} driven${d.lastDroveAt ? ` · last on ${fmtDate(d.lastDroveAt)}` : ''}`}

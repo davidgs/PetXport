@@ -215,6 +215,35 @@ export const updateMemberSchema = z.object({
   status: z.enum(['active', 'disabled']).optional(),
 });
 
+/** A driver may list this many cars. */
+export const MAX_VEHICLES = 2;
+
+export interface Vehicle {
+  id: string;
+  make: string;
+  model: string;
+  color: string;
+  /** Licence plate, if the driver chose to give it. */
+  plate: string | null;
+}
+
+const carWord = (max: number) => z.string().trim().min(1, 'Required').max(max).regex(noControl, 'Remove line breaks');
+export const vehicleSchema = z.object({
+  /** Present when changing a car already on the profile. */
+  id: z.string().uuid().optional(),
+  make: carWord(60),
+  model: carWord(60),
+  color: carWord(40),
+  plate: optionalText(20),
+});
+export type VehicleInput = z.infer<typeof vehicleSchema>;
+
+/** "Blue Subaru Outback" */
+export const vehicleLabel = (v: { make: string; model: string; color: string }) => [v.color, v.make, v.model].filter(Boolean).join(' ');
+
+/** A driver saying which of their cars they will bring to a transport. */
+export const chooseVehicleSchema = z.object({ vehicleId: z.string().uuid() });
+
 export const driverProfileSchema = z.object({
   phone: optionalText(40),
   homeAddress: optionalText(300),
@@ -235,6 +264,8 @@ export const driverProfileSchema = z.object({
   notifySms: z.boolean().optional(),
   notifyPush: z.boolean().optional(),
   active: z.boolean().optional(),
+  /** The whole list of the driver's cars. Left out, the list is not touched. */
+  vehicles: z.array(vehicleSchema).max(MAX_VEHICLES, `List up to ${MAX_VEHICLES} vehicles`).optional(),
 });
 export type DriverProfileInput = z.infer<typeof driverProfileSchema>;
 
@@ -408,7 +439,9 @@ export interface Driver {
   homeCountry: string | null;
   maxMiles: number | null;
   availability: string | null;
+  /** Anything else about what they drive, in their own words. */
   vehicle: string | null;
+  vehicles: Vehicle[];
   crateCapacity: number | null;
   maxAnimalSize: AnimalSize | null;
   notes: string | null;
@@ -456,6 +489,68 @@ export interface Animal {
   notes: string | null;
 }
 
+// ---------- a transport's public "drivers needed" page ----------
+
+/** open: still looking for drivers. filled: every leg has one. closed: finished or cancelled. */
+export type ShareState = 'open' | 'filled' | 'closed';
+
+/** Everything a stranger is shown. No addresses, phone numbers, driver names, notes or chat. */
+export interface PublicTransport {
+  orgName: string;
+  state: ShareState;
+  title: string;
+  /** Towns only. */
+  origin: string;
+  destination: string;
+  departAt: string;
+  timezone: string;
+  animals: { name: string; species: string; breed: string | null; size: AnimalSize; photo: string | null }[];
+  legs: { id: string; seq: number; from: string; to: string; departAt: string; arriveAt: string; distanceM: number; durationS: number; open: boolean }[];
+}
+
+/** What someone fills in to offer help from the public page. */
+export const shareResponseSchema = z.object({
+  name,
+  email,
+  phone: optionalText(40),
+  message: optionalText(1000),
+  legIds: z.array(z.string().uuid()).max(48).default([]),
+  /** A field people never see. Anything in it means a script filled the form in. */
+  website: z.string().max(200).optional(),
+});
+
+export type ShareResponseStatus = 'new' | 'invited' | 'dismissed';
+
+export interface ShareResponse {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  /** Leg numbers the person offered for, for legs that still exist. */
+  legSeqs: number[];
+  status: ShareResponseStatus;
+  createdAt: string;
+}
+
+/** What a coordinator sees about sharing a transport. */
+export interface ShareSettings {
+  enabled: boolean;
+  /** The public address, once sharing has been switched on at least once. */
+  url: string | null;
+  state: ShareState;
+  origin: string | null;
+  destination: string | null;
+  responses: ShareResponse[];
+}
+
+export const shareSettingsSchema = z.object({
+  enabled: z.boolean(),
+  /** How the two ends of the trip are named in public. Left out, they are worked out from the map. */
+  origin: z.string().trim().min(1).max(120).regex(noControl, 'Remove line breaks').optional(),
+  destination: z.string().trim().min(1).max(120).regex(noControl, 'Remove line breaks').optional(),
+});
+
 export const ANIMAL_STATES = ['waiting', 'planned', 'moved'] as const;
 export type AnimalState = (typeof ANIMAL_STATES)[number];
 
@@ -492,6 +587,8 @@ export interface Leg {
   status: LegStatus;
   /** Null when open. Phone is only included for coordinators and the transport's drivers. */
   driver: { userId: string; name: string; phone: string | null; photo: string | null } | null;
+  /** The car to look for at the hand-off. Only for coordinators and the transport's drivers. */
+  vehicle: Vehicle | null;
   /** Coordinators only. */
   offers?: Offer[];
   /** The viewer's own offer on this leg, if any. */
@@ -538,7 +635,8 @@ export interface TransportDetail {
   animals: Animal[];
   legs: Leg[];
   coordinators: { userId: string; name: string; phone: string | null; photo: string | null }[];
-  viewer: { canManage: boolean; isCrew: boolean; userId: string };
+  /** vehicles: the viewer's own cars, when they are driving a leg of this transport. */
+  viewer: { canManage: boolean; isCrew: boolean; userId: string; vehicles: Vehicle[] };
   requestedCount: number;
   unreadMessages: number;
 }

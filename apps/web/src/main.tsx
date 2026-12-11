@@ -13,6 +13,7 @@ import { OrgLayout } from './pages/OrgLayout';
 import { Orgs } from './pages/Orgs';
 import { Profile } from './pages/Profile';
 import { Settings } from './pages/Settings';
+import { Share } from './pages/Share';
 import { Features, Guide, Landing } from './pages/Site';
 import { Transport } from './pages/Transport';
 import { TransportNew } from './pages/TransportNew';
@@ -64,6 +65,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/invite/:token" element={<Invite />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+          <Route path="/s/:slug/:token" element={<Share />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/account" element={<Account />} />
           <Route path="/o/:slug" element={<OrgLayout />}>

@@ -13,6 +13,8 @@ import {
   positionSchema,
   replanSchema,
   requestVolunteersSchema,
+  chooseVehicleSchema,
+  type Vehicle,
   sizeRank,
   updateTransportSchema,
   type AnimalSize,
@@ -45,8 +47,10 @@ import {
   transportRequests,
   transports,
   users,
+  vehicles,
 } from '../db/schema.js';
 import { HttpError, animalPhotoPath, badRequest, notFound, orgCtx, parse, photoPath, requireManage, type OrgCtx } from '../lib/http.js';
+import { vehiclesOf } from './drivers.js';
 import { sendPhoto, sniffImage } from './orgs.js';
 import { formatWhen, notify, notifyMany, scheduleReminders } from '../notify/index.js';
 import { getProvider, planRoute, planThrough, RoutingError, scheduleLegs, type PlannedLeg } from '../routing/index.js';
@@ -377,6 +381,13 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
     ).map((p) => [p.id, p]),
   );
 
+  // The car to look for at each hand-off: the one the driver picked, or else the first on their profile.
+  const cars = crew ? await vehiclesOf(tx, legRows.map((l) => l.driverId).filter((d): d is string => Boolean(d))) : new Map<string, Vehicle[]>();
+  const carFor = (l: (typeof legRows)[number]): Vehicle | null => {
+    const list = l.driverId ? (cars.get(l.driverId) ?? []) : [];
+    return list.find((v) => v.id === l.vehicleId) ?? list[0] ?? null;
+  };
+
   const outLegs: Leg[] = legRows.map((l) => {
     const driver = l.driverId ? people.get(l.driverId) : null;
     const mine = offerRows.find((o) => o.offer.legId === l.id && o.offer.userId === c.user.id);
@@ -392,6 +403,7 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
       geometry: l.geometry,
       status: l.status,
       driver: driver ? { userId: driver.id, name: driver.name, phone: crew ? driver.phone : null, photo: photoPath(c.org.slug, driver.id, driver.photoAt) } : null,
+      vehicle: carFor(l),
       myOffer: mine?.offer.status ?? null,
       photos: photoRows
         .filter((p) => p.legId === l.id)
@@ -454,7 +466,7 @@ async function detail(tx: Tx, c: OrgCtx, id: string): Promise<TransportDetail> {
     animals: animals.map((a) => ({ id: a.id, name: a.name, photo: animalPhotoPath(c.org.slug, a.id, a.photoUpdatedAt), species: a.species, breed: a.breed, size: a.size, notes: a.notes })),
     legs: outLegs,
     coordinators: creator ? [{ userId: creator.id, name: creator.name, phone: crew ? creator.phone : null, photo: photoPath(c.org.slug, creator.id, creator.photoAt) }] : [],
-    viewer: { canManage: c.canManage, isCrew: crew, userId: c.user.id },
+    viewer: { canManage: c.canManage, isCrew: crew, userId: c.user.id, vehicles: cars.get(c.user.id) ?? [] },
     requestedCount,
     unreadMessages,
   };
@@ -565,6 +577,26 @@ export async function transportRoutes(app: FastifyInstance): Promise<void> {
         .orderBy(asc(transports.departAt)),
     );
     return rows.filter((r) => r.openLegs > 0).map((r) => ({ ...r, departAt: r.departAt.toISOString() }));
+  });
+
+  /** A driver saying which of their cars they will bring. It covers every leg they have on this transport. */
+  app.put('/transports/:id/vehicle', async (req) => {
+    const c = orgCtx(req);
+    const { id } = req.params as { id: string };
+    const { vehicleId } = parse(chooseVehicleSchema, req.body);
+    return c.db(async (tx) => {
+      const t = await getTransport(tx, c, id);
+      assertEditable(t);
+      const [car] = await tx.select({ id: vehicles.id }).from(vehicles).where(and(eq(vehicles.id, vehicleId), eq(vehicles.userId, c.user.id)));
+      if (!car) throw notFound('That vehicle is not on your profile.');
+      const changed = await tx
+        .update(legs)
+        .set({ vehicleId })
+        .where(and(eq(legs.transportId, id), eq(legs.driverId, c.user.id)))
+        .returning({ id: legs.id });
+      if (changed.length === 0) throw badRequest('You are not driving a leg of this transport.');
+      return { ok: true };
+    });
   });
 
   // ----- create / read / update -----
