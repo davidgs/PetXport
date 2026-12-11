@@ -194,6 +194,7 @@ export async function buildApp(): Promise<FastifyInstance> {
         const open = view.legs.filter((l) => l.open).length;
         const when = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: view.timezone }).format(new Date(view.departAt));
         const title = view.state === 'open' ? `${who} ${names.length > 1 ? 'need' : 'needs'} a ride: ${view.origin} to ${view.destination}` : `${view.title} · ${view.orgName}`;
+        // Kept to one plain sentence: the card has room for little more, and the legs go in the words of the post.
         const description =
           view.state === 'open'
             ? `${view.orgName} needs ${open === 1 ? 'a volunteer driver for 1 leg' : `volunteer drivers for ${open} legs`} on ${when}. Each leg is a couple of hours. Can you help?`

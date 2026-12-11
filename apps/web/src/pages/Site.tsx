@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router';
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router';
 import { Demo } from '../components/Demo';
+import { CoordinatorDemo, DriverDemo } from '../components/demos';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { VisitConsent } from '../components/VisitConsent';
 import { useVisitorCounter } from '../lib/analytics';
@@ -56,6 +57,9 @@ function SiteShell({ children }: { children: ReactNode }) {
             <NavLink to="/features" className={nav}>
               Features
             </NavLink>
+            <NavLink to="/demo" className={nav}>
+              Demo
+            </NavLink>
             <NavLink to="/how-it-works" className={nav}>
               <span className="sm:hidden">Guide</span>
               <span className="hidden sm:inline">How it works</span>
@@ -77,6 +81,9 @@ function SiteShell({ children }: { children: ReactNode }) {
           <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1" aria-label="Footer">
             <Link to="/features" className="hover:underline">
               Features
+            </Link>
+            <Link to="/demo" className="hover:underline">
+              Demo
             </Link>
             <Link to="/how-it-works" className="hover:underline">
               How it works
@@ -187,6 +194,12 @@ export function Landing() {
       <Section id="demo" className="!pt-6">
         <div className="mx-auto max-w-4xl">
           <Demo />
+          <p className="mt-4 text-center text-sm text-slate-600">
+            Want to see more?{' '}
+            <Link to="/demo" className={textLink}>
+              Watch the coordinator and driver demos
+            </Link>
+          </p>
         </div>
       </Section>
 
@@ -457,6 +470,75 @@ function Faq({ q, children }: { q: string; children: ReactNode }) {
       </summary>
       <div className="mt-2 space-y-2 pl-5 text-sm leading-relaxed text-slate-600">{children}</div>
     </details>
+  );
+}
+
+const DEMOS = [
+  {
+    id: 'coordinator',
+    tab: 'Coordinator demo',
+    eyebrow: 'For coordinators',
+    title: 'From a new rescue to a shared transport',
+    text: 'Setting up the rescue, adding a dog, inviting drivers, planning the transport, and asking for help on Facebook.',
+  },
+  {
+    id: 'driver',
+    tab: 'Driver demo',
+    eyebrow: 'For drivers',
+    title: 'From an invitation to a finished leg',
+    text: 'Creating a profile, volunteering for a leg, and the leg itself as it changes and on the day.',
+  },
+] as const;
+
+export function Demos() {
+  useTitle('Demo · PetXport');
+  // One demo at a time: two animations side by side are hard to watch. The address remembers which.
+  const [params, setParams] = useSearchParams();
+  const demo = DEMOS.find((d) => d.id === params.get('show')) ?? DEMOS[0];
+  return (
+    <SiteShell>
+      <Section className="!pb-2">
+        <Eyebrow>Demo</Eyebrow>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">See PetXport at work</h1>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-slate-600">
+          Two short walk-throughs of the same transport, Bruno's ride from Charlotte to Washington: once as the coordinator who plans it, and once
+          as a volunteer who drives a leg. Each plays by itself; use the bars underneath to jump to a step.
+        </p>
+      </Section>
+
+      <Section className="!pt-6">
+        <div role="tablist" aria-label="Which demo" className="flex gap-1 rounded-xl bg-slate-200/70 p-1 sm:w-fit">
+          {DEMOS.map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              role="tab"
+              id={`tab-${d.id}`}
+              aria-selected={d.id === demo.id}
+              aria-controls="demo-panel"
+              onClick={() => setParams(d.id === DEMOS[0].id ? {} : { show: d.id }, { replace: true, preventScrollReset: true })}
+              className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium sm:flex-none ${d.id === demo.id ? 'bg-white text-brand-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {d.tab}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id="demo-panel" aria-labelledby={`tab-${demo.id}`} className="mt-6">
+          <Eyebrow>{demo.eyebrow}</Eyebrow>
+          <H2>{demo.title}</H2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">{demo.text}</p>
+          <div className="mx-auto mt-6 max-w-4xl">{demo.id === 'coordinator' ? <CoordinatorDemo /> : <DriverDemo />}</div>
+        </div>
+        <p className="mt-8 text-sm text-slate-600">
+          These are illustrations, not recordings: the pictures were supplied for the demo, and the transport is made up. For the details behind each step, read{' '}
+          <Link to="/how-it-works" className={textLink}>
+            how it works
+          </Link>
+          .
+        </p>
+      </Section>
+      <JoinBand />
+    </SiteShell>
   );
 }
 
