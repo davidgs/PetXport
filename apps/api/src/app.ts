@@ -24,6 +24,9 @@ import { securityRoutes } from './routes/security.js';
 import { transportRoutes } from './routes/transports.js';
 import { webhookRoutes } from './routes/webhooks.js';
 
+/** The iPhone app, as Apple names it. Neither part is a secret; both are public in the App Store. */
+const IOS_APP = '54PAT44GP7.org.petxport.app';
+
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: env.isTest
@@ -131,6 +134,14 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ ok: true }));
   // What the sign-up and invitation pages need to know before anyone is logged in.
+  // Tells Apple which iPhone app may use passkeys saved for this site: Apple team ID, then the app's identifier.
+  app.get('/.well-known/apple-app-site-association', async (_req, reply) =>
+    reply
+      .header('Content-Type', 'application/json')
+      .header('Cache-Control', 'public, max-age=3600')
+      .send({ webcredentials: { apps: [IOS_APP] } }),
+  );
+
   app.get('/api/features', async () => ({ sms: features.sms }));
 
   await app.register(authRoutes);

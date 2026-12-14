@@ -747,6 +747,13 @@ describe('security', () => {
     expect((await admin.req('POST', '/api/o/rescue/push/subscribe', { endpoint: 'https://fcm.googleapis.com/fcm/send/abc123', keys })).status).toBe(200);
   });
 
+  it('names the iPhone app that may use passkeys saved for the site', async () => {
+    const res = await (await getApp()).inject({ method: 'GET', url: '/.well-known/apple-app-site-association' });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-type']).toContain('application/json');
+    expect(res.json().webcredentials.apps).toEqual(['54PAT44GP7.org.petxport.app']);
+  });
+
   it('sends security headers and keeps API answers out of caches', async () => {
     const res = await (await getApp()).inject({ method: 'GET', url: '/api/health' });
     expect(res.headers).toMatchObject({
