@@ -20,7 +20,8 @@ const config: CapacitorConfig = {
     errorPath: 'offline.html',
     cleartext: url.startsWith('http://'),
   },
-  ios: { contentInset: 'never' },
+  // The scheme is the Xcode target's name, which `cap run ios` needs to be told.
+  ios: { contentInset: 'never', scheme: 'PetXport' },
   // Behind the clock on Android phones whose browser engine cannot draw under it: the header's green.
   android: { backgroundColor: '#115e59' },
   plugins: {

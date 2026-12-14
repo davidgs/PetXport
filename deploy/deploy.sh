@@ -49,8 +49,10 @@ set -euo pipefail
 DIR=$1 RUN_AS=$2 NODE_BIN=$3 SERVICE=$4 PORT=$5
 GROUP=$(id -gn "$RUN_AS")
 sudo install -d -o "$RUN_AS" -g "$GROUP" -m 750 "$DIR"
-# .env, its backups (.env.before-*) and installed packages live only on the server and are left alone.
-sudo rsync -a --delete --exclude '/.env*' --exclude /apps/api/node_modules --exclude /apps/api/package-lock.json \
+# .env, its backups (.env.before-*), key files (*.p8 and anything in keys/) and installed packages live
+# only on the server and are left alone.
+sudo rsync -a --delete --exclude '/.env*' --exclude '/*.p8' --exclude /keys \
+  --exclude /apps/api/node_modules --exclude /apps/api/package-lock.json \
   --chown="$RUN_AS:$GROUP" "$HOME/petxport-release/" "$DIR/"
 # Runs a command as the app's user, from a folder inside the app (which the SSH login itself may not be able to enter).
 as_app() {
