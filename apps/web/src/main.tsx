@@ -19,6 +19,7 @@ import { Transport } from './pages/Transport';
 import { TransportNew } from './pages/TransportNew';
 import { Spinner } from './components/ui';
 import { counterLoaded, isPublicPath } from './lib/analytics';
+import { inApp } from './lib/native';
 import './lib/theme';
 import './styles.css';
 
@@ -52,7 +53,8 @@ createRoot(document.getElementById('root')!).render(
         <LeaveCounterBehind>
         <Routes>
           {/* The home page is the same for everyone; the app itself starts at /app. */}
-          <Route path="/" element={<Landing />} />
+          {/* The phone apps open straight into the app, not the public site. */}
+          <Route path="/" element={inApp ? <Navigate to="/app" replace /> : <Landing />} />
           <Route path="/app" element={<Orgs />} />
           <Route path="/about" element={<Navigate to="/" replace />} />
           <Route path="/features" element={<Features />} />

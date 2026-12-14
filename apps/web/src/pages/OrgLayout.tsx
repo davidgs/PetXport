@@ -103,7 +103,7 @@ export function OrgLayout() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="no-print sticky top-0 z-30 bg-brand-800 text-white shadow">
+      <header className="no-print sticky top-[env(safe-area-inset-top)] z-30 bg-brand-800 text-white shadow">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
           <Link to={base} className="flex min-w-0 items-center gap-2">
             {org.data.logoUrl ? (

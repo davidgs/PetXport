@@ -1,3 +1,4 @@
+import { inApp } from './native';
 import { PUBLIC_PATHS, STATCOUNTER } from '@petxport/shared';
 import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
@@ -18,7 +19,8 @@ export const counterLoaded = () => loaded;
 export const isPublicPath = (pathname: string) => (PUBLIC_PATHS as readonly string[]).includes(pathname.replace(/\/+$/, '') || '/');
 
 /** Whether this is the site the counter belongs to (not a development copy or someone else's install). */
-export const counterApplies = () => location.hostname === STATCOUNTER.host;
+/** Never inside the phone apps: there is no counting, and so no question about it, there. */
+export const counterApplies = () => !inApp && location.hostname === STATCOUNTER.host;
 
 // ----- the visitor's answer to "may we count your visit?" -----
 

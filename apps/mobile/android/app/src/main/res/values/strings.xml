@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">PetXport</string>
+    <string name="title_activity_main">PetXport</string>
+    <string name="package_name">org.petxport.app</string>
+    <string name="custom_url_scheme">org.petxport.app</string>
+</resources>

@@ -14,3 +14,6 @@ deploy/mail-dns-records.md
 
 # Original pictures the demo crops were made from; kept off the public repository.
 demo-pix/
+
+# Written from capacitor.config.ts on every sync
+apps/mobile/www/server.js

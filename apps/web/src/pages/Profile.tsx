@@ -1,3 +1,4 @@
+import { inApp } from '../lib/native';
 import { PhotoCard } from '../components/Avatar';
 import type { Driver } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,7 +38,8 @@ function PushCard() {
       .catch(() => setState('off'));
   }, [supported]);
 
-  if (!key) return null;
+  // The phone apps cannot use browser push; their own notifications are not built yet.
+  if (!key || inApp) return null;
 
   const enable = async () => {
     setError('');

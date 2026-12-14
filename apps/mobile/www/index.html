@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PetXport</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 16px/1.5 -apple-system, system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
+      main { max-width: 22rem; padding: 2rem; text-align: center; }
+      h1 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+      p { margin: 0 0 1.5rem; color: #475569; }
+      a { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 0.6rem; background: #2f6f66; color: #fff; text-decoration: none; font-weight: 600; }
+      @media (prefers-color-scheme: dark) { body { background: #0b1220; color: #f1f5f9; } p { color: #94a3b8; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Can’t reach PetXport</h1>
+      <p>Check that your phone is online, then try again.</p>
+      <a id="retry" href="https://petxport.org/app">Try again</a>
+    </main>
+    <script src="server.js"></script>
+    <script>
+      if (window.PETXPORT_URL) document.getElementById('retry').href = window.PETXPORT_URL;
+    </script>
+  </body>
+</html>

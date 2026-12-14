@@ -201,3 +201,21 @@ body {
     background-color: #fff;
   }
 }
+
+/* Inside the phone apps the page reaches under the status bar. Keep content below it, with a brand-colored band behind the clock. */
+body {
+  padding-top: env(safe-area-inset-top);
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  background: var(--color-brand-800);
+  z-index: 40;
+}
+@media print {
+  body::before {
+    display: none;
+  }
+}

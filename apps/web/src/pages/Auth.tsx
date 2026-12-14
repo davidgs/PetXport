@@ -122,7 +122,7 @@ export function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const finish = async () => {
-    await qc.invalidateQueries();
+    qc.clear();
     const next = params.get('next');
     navigate(next?.startsWith('/') && !next.startsWith('//') ? next : '/app', { replace: true });
   };
@@ -288,7 +288,7 @@ export function Verify() {
   const navigate = useNavigate();
   const { error, busy, onSubmit } = useSubmit(async () => {
     await api('/auth/verify', { body: { token, password } });
-    await qc.invalidateQueries();
+    qc.clear();
     navigate('/app', { replace: true });
   });
   return (
@@ -340,7 +340,7 @@ export function Reset() {
   const navigate = useNavigate();
   const { error, busy, onSubmit } = useSubmit(async () => {
     const res = await api<{ loginRequired: boolean }>('/auth/reset', { body: { token, password } });
-    await qc.invalidateQueries();
+    qc.clear();
     // With two-step sign-in on, a reset link alone does not log you in.
     navigate(res.loginRequired ? '/login?reset' : '/app', { replace: true });
   });
@@ -380,7 +380,7 @@ export function Invite() {
   const { error, busy, onSubmit } = useSubmit(async () => {
     const body = info.data?.needsPassword ? { name: name ?? info.data.name, password, phone, smsOptIn } : {};
     const { slug, role, loginRequired } = await api<{ slug: string; role: string; loginRequired: boolean }>(`/invites/${token}/accept`, { body });
-    await qc.invalidateQueries();
+    qc.clear();
     // An existing account is not signed in by the link; the organization page asks them to log in if needed.
     if (loginRequired) return navigate(`/o/${slug}`, { replace: true });
     // Drivers start by filling in their details; whoever runs the rescue starts at its home page.
