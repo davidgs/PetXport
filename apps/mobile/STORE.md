@@ -130,13 +130,25 @@ https://petxport.org/account (after logging in).
 
 Both stores ask for a log-in they can use. Do not give them a real rescue.
 
-1. As platform admin, create a rescue called for example "Review Rescue".
-2. Add a driver in it with an email address you control, and accept the invitation to set a
-   password. Leave two-step sign-in off for this account.
-3. Create one transport with a date well in the future and ask for volunteers, so there is
-   something to look at.
+A script creates it for you: a rescue called "Review Rescue" with one admin, four made-up
+drivers and a transport with a confirmed leg, two offers waiting and some chat. It emails and
+texts nobody.
+
+1. Pick an email address you receive mail at that has no PetXport account yet.
+2. On the server, from the app's folder, as the app's user:
+
+   ```
+   NODE_ENV=production node apps/api/dist/review-account.js reviewer@example.org
+   ```
+
+3. On https://petxport.org/login choose "Forgot your password?", enter that address, and set a
+   password from the email. Leave two-step sign-in off for this account.
 4. Put that email address and password into App Store Connect > App Review Information and Play
    Console > App content > App access.
+
+The transport is dated 120 days after the script runs. If a review happens later than that,
+log in as the admin and move its date forward. Running the script again does nothing while
+the rescue exists.
 
 **Note for Apple's reviewer** (App Review Information > Notes):
 
