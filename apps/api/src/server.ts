@@ -19,7 +19,7 @@ await purgeExpired();
 await app.listen({ port: env.port, host: process.env.HOST ?? '127.0.0.1' });
 
 console.log(
-  `PetXport API on port ${env.port} | routing: ${getProvider().name} | email: ${env.smtpUrl ? 'smtp' : 'console'} | push: ${features.push ? 'on' : 'off'} | sms: ${features.sms ? 'on' : 'off'}`,
+  `PetXport API on port ${env.port} | routing: ${getProvider().name} | email: ${env.smtpUrl ? 'smtp' : 'console'} | push: ${features.push ? 'on' : 'off'} | app notifications: ${[features.apns && 'iPhone', features.fcm && 'Android'].filter(Boolean).join(' + ') || 'off'} | sms: ${features.sms ? 'on' : 'off'}`,
 );
 
 if (env.isProduction) {

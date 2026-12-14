@@ -136,8 +136,8 @@ export function Privacy() {
           whether you agreed to text messages and when.
         </li>
         <li>
-          <strong>Notification records:</strong> which notices were sent to you and by which channel, and your browser's push subscription if you
-          turn push notifications on.
+          <strong>Notification records:</strong> which notices were sent to you and by which channel, and, if you turn notifications on, your
+          browser's push subscription or the address Apple or Google gives your phone for the PetXport app.
         </li>
         <li>
           <strong>Technical logs:</strong> your IP address, the pages requested and the time, kept to run and protect the service.
@@ -206,7 +206,13 @@ export function Privacy() {
           <strong>OpenFreeMap</strong> supplies map images directly to your browser, so it sees your IP address and the area of the map you view.
         </li>
         <li>
-          <strong>Your browser's push service</strong> (run by Apple, Google or Mozilla) delivers push notifications if you turn them on.
+          <strong>Your browser's or phone's notification service</strong> (run by Apple, Google or Mozilla) delivers notifications if you turn them
+          on, in a browser or in the PetXport app for iPhone or Android. It receives the text of each notification.
+        </li>
+        <li>
+          <strong>The PetXport apps</strong> for iPhone and Android show this same service. They use the camera or your pictures only when you choose
+          to add a picture, and your location only while the app is open and you have asked for it. They contain no advertising and no visitor
+          statistics.
         </li>
         <li>
           <strong>Our hosting provider</strong> runs the server the service and its database live on.
@@ -256,8 +262,9 @@ export function Privacy() {
       <H>How long we keep it</H>
       <p>
         We keep your information while your account is open or while an organization you belong to needs its transport records. Sign-in sessions and
-        one-time links and codes expire on their own. To have your account or profile deleted, ask your organization's coordinator or write to {mail}
-        ; records of transports you took part in may be kept by the organization with your name removed.
+        one-time links and codes expire on their own. You can delete your account yourself at any time, on the Account security page under "Delete my account", in a browser or in the app; or
+        write to {mail} and we will do it. Deleting removes your log-in, profile, pictures, vehicles and the messages you wrote. Records of
+        transports you took part in may be kept by the organization with your name removed.
       </p>
 
       <H>Security</H>
@@ -270,6 +277,7 @@ export function Privacy() {
       <UL>
         <li>See and correct your details on your profile and account pages.</li>
         <li>Choose which notifications you get, and switch any of them off.</li>
+        <li>Delete your account on the Account security page.</li>
         <li>Ask us for a copy of your information, or for it to be corrected or deleted, by writing to {mail}.</li>
       </UL>
 
@@ -388,7 +396,7 @@ export function Terms() {
 
       <H>Suspension and closing accounts</H>
       <p>
-        You can stop using the service at any time and ask for your account to be deleted. An organization can remove you from its team. We may
+        You can stop using the service at any time and delete your account on the Account security page. An organization can remove you from its team. We may
         suspend or close an account or an organization that breaks these terms or puts the service or other people at risk.
       </p>
 

@@ -342,6 +342,14 @@ const pushEndpoint = z
     }
   }, 'Unsupported push service');
 
+export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
+
+/** A phone with the iPhone or Android app, as Apple or Google identifies it for notifications. */
+export const deviceTokenSchema = z.object({
+  platform: z.enum(['ios', 'android']),
+  token: z.string().trim().min(16).max(4096).regex(/^[A-Za-z0-9_:\-]+$/, 'Not a device token'),
+});
+
 export const pushSubscriptionSchema = z.object({
   endpoint: pushEndpoint,
   keys: z.object({ p256dh: z.string().max(300), auth: z.string().max(300) }),
@@ -408,7 +416,8 @@ export interface OrgDetail {
   role: Role;
   /** True for a platform admin looking in from outside: they see what an admin sees but cannot change it. */
   observer: boolean;
-  features: { sms: boolean; push: boolean; vapidPublicKey: string | null };
+  /** `apns` and `fcm`: notifications in the iPhone and Android apps. */
+  features: { sms: boolean; push: boolean; apns: boolean; fcm: boolean; vapidPublicKey: string | null };
 }
 
 export interface Member {

@@ -26,6 +26,9 @@ import { webhookRoutes } from './routes/webhooks.js';
 
 /** The iPhone app, as Apple names it. Neither part is a secret; both are public in the App Store. */
 const IOS_APP = '54PAT44GP7.org.petxport.app';
+const ANDROID_APP = 'org.petxport.app';
+/** Pages that open in the phone apps. The Android app lists the same ones in its manifest. */
+const APP_LINK_PATHS = ['/app', '/account', '/o/*', '/invite/*', '/reset/*', '/verify/*'];
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -139,8 +142,23 @@ export async function buildApp(): Promise<FastifyInstance> {
     reply
       .header('Content-Type', 'application/json')
       .header('Cache-Control', 'public, max-age=3600')
-      .send({ webcredentials: { apps: [IOS_APP] } }),
+      .send({
+        webcredentials: { apps: [IOS_APP] },
+        // Links to these pages open the app when it is installed. Public pages stay in the browser.
+        applinks: { details: [{ appIDs: [IOS_APP], components: APP_LINK_PATHS.map((path) => ({ '/': path })) }] },
+      }),
   );
+
+  // The same for Android, which also wants the fingerprint of the certificate the app is signed with.
+  app.get('/.well-known/assetlinks.json', async (_req, reply) => {
+    if (env.androidCertFingerprints.length === 0) return reply.status(404).send({ error: 'Not found' });
+    return reply.header('Cache-Control', 'public, max-age=3600').send([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: ANDROID_APP, sha256_cert_fingerprints: env.androidCertFingerprints },
+      },
+    ]);
+  });
 
   app.get('/api/features', async () => ({ sms: features.sms }));
 

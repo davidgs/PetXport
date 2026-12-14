@@ -157,6 +157,23 @@ export const pushSubscriptions = pgTable(
   (t) => [index('push_user_idx').on(t.userId)],
 );
 
+/** Phones with the iPhone or Android app installed, for notifications. */
+export const deviceTokens = pgTable(
+  'device_tokens',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    platform: text('platform').$type<'ios' | 'android'>().notNull(),
+    token: text('token').notNull().unique(),
+    /** iPhone only: whether Apple's test service issued the token. Unknown until the first delivery. */
+    sandbox: boolean('sandbox'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('device_tokens_user_idx').on(t.userId)],
+);
+
 export const jobs = pgTable(
   'jobs',
   {

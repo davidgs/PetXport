@@ -1,4 +1,6 @@
 import {
+  deleteAccountSchema,
+  deviceTokenSchema,
   acceptInviteSchema,
   createOrgSchema,
   forgotSchema,
@@ -12,7 +14,7 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { globalDb, withOrg, withUser, type Tx } from '../db/client.js';
-import { driverProfiles, memberships, organizations, pushSubscriptions, users } from '../db/schema.js';
+import { deviceTokens, driverProfiles, memberships, organizations, pushSubscriptions, users } from '../db/schema.js';
 import { env, features } from '../env.js';
 import {
   consumeAuthToken,
@@ -30,6 +32,7 @@ import {
   verifyPassword,
 } from '../lib/auth.js';
 import { HttpError, badRequest, forbidden, notFound, parse, requireUser } from '../lib/http.js';
+import { deleteAccount } from '../lib/deleteAccount.js';
 import { enqueue } from '../lib/jobs.js';
 import { beginTwoFactor } from './security.js';
 
@@ -144,7 +147,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
-    const body = (req.body ?? {}) as { pushEndpoint?: unknown };
+    const body = (req.body ?? {}) as { pushEndpoint?: unknown; deviceToken?: unknown };
+    // The same goes for a phone: once logged out, the app there gets nothing more.
+    if (req.user && typeof body.deviceToken === 'string') {
+      await globalDb.delete(deviceTokens).where(and(eq(deviceTokens.token, body.deviceToken.slice(0, 4096)), eq(deviceTokens.userId, req.user.id)));
+    }
     // On a shared computer the next person must not receive this user's notifications.
     if (req.user && typeof body.pushEndpoint === 'string') {
       await globalDb
@@ -215,6 +222,39 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const user = requireUser(req);
     const { name } = parse(signupSchema.pick({ name: true }), req.body);
     await globalDb.update(users).set({ name }).where(eq(users.id, user.id));
+    return { ok: true };
+  });
+
+  /** Deletes the account for good. Asked for by the person themself, with their password. */
+  app.delete('/api/me', { config: { rateLimit: { max: env.isTest ? 100_000 : 5, timeWindow: '10 minutes' } } }, async (req, reply) => {
+    const user = requireUser(req);
+    const { password } = parse(deleteAccountSchema, req.body);
+    if (user.isPlatformAdmin) throw forbidden('A platform admin account cannot be deleted from here.');
+    const [row] = await globalDb.select({ passwordHash: users.passwordHash }).from(users).where(eq(users.id, user.id));
+    if (!(await verifyPassword(row?.passwordHash ?? null, password))) throw badRequest('That password is not right.');
+    // Only once it has gone through: a refusal must leave them logged in.
+    await deleteAccount(user.id);
+    await endSession(req, reply);
+    return { ok: true };
+  });
+
+  // ----- the phone apps -----
+
+  /** The app on a phone registers for notifications. A phone belongs to whoever logged in on it last. */
+  app.post('/api/devices', async (req) => {
+    const user = requireUser(req);
+    const input = parse(deviceTokenSchema, req.body);
+    await globalDb
+      .insert(deviceTokens)
+      .values({ userId: user.id, platform: input.platform, token: input.token })
+      .onConflictDoUpdate({ target: deviceTokens.token, set: { userId: user.id, platform: input.platform } });
+    return { ok: true };
+  });
+
+  app.delete('/api/devices', async (req) => {
+    const user = requireUser(req);
+    const { token } = parse(deviceTokenSchema.pick({ token: true }), req.body);
+    await globalDb.delete(deviceTokens).where(and(eq(deviceTokens.token, token), eq(deviceTokens.userId, user.id)));
     return { ok: true };
   });
 

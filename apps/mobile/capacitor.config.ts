@@ -26,6 +26,8 @@ const config: CapacitorConfig = {
   plugins: {
     // Light clock and icons, to sit on the green band at the top of every page.
     SystemBars: { style: 'DARK', initialViewportFitValueHint: 'cover' },
+    // Show a notification even while the app is open.
+    PushNotifications: { presentationOptions: ['badge', 'sound', 'banner', 'list'] },
   },
 };
 

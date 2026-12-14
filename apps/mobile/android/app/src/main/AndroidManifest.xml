@@ -22,6 +22,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Links to the app's own pages open the app. The site vouches for it in /.well-known/assetlinks.json. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="petxport.org" />
+                <data android:path="/app" />
+                <data android:path="/account" />
+                <data android:pathPrefix="/o/" />
+                <data android:pathPrefix="/invite/" />
+                <data android:pathPrefix="/reset/" />
+                <data android:pathPrefix="/verify/" />
+            </intent-filter>
+
         </activity>
 
         <provider
@@ -38,4 +52,11 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Where you are on the route map, and sharing your position during a leg, while the app is open. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Taking a picture of an animal, a hand-off or yourself. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 </manifest>

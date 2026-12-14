@@ -105,6 +105,8 @@ about one a second.
 |---|---|
 | Email | `SMTP_URL` (for example `smtps://user:pass@smtp.example.org`) and `MAIL_FROM` |
 | Push | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`; run `pnpm vapid` once to generate them |
+| iPhone app | `APNS_KEY_FILE` and `APNS_KEY_ID`: an Apple push key (.p8) kept in a file on the server |
+| Android app | `FCM_SERVICE_ACCOUNT_FILE`: a Firebase service-account JSON file on the server, and the app built with that project's `google-services.json` in `apps/mobile/android/app/` |
 | Text message | A Brevo account with SMS credits: `BREVO_API_KEY` (an API key, not the SMTP key) and `BREVO_SMS_SENDER` (a name of up to 11 letters and digits, or a number where the country requires one) |
 
 **STOP replies.** Brevo stops texting a number that replies STOP, and can tell PetXport so the

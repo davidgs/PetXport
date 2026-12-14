@@ -92,6 +92,13 @@
       "when": 1797019331536,
       "tag": "0012_glossy_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797260124687,
+      "tag": "0013_goofy_korvac",
+      "breakpoints": true
     }
   ]
 }

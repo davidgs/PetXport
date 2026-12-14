@@ -4,6 +4,7 @@ import { driverProfiles, legs, memberships, notifications, organizations, transp
 import { env, features } from '../env.js';
 import { enqueue, registerJob } from '../lib/jobs.js';
 import { sendEmail } from './email.js';
+import { sendNative } from './native.js';
 import { sendPush } from './push.js';
 import { sendSms } from './sms.js';
 
@@ -103,12 +104,19 @@ registerJob('deliver', async (payload) => {
     }
   };
 
-  const wantsPush = features.push && (profile?.notifyPush ?? true);
+  const wantsPush = profile?.notifyPush ?? true;
   let pushed = 0;
-  if (wantsPush) {
-    await attempt('push', async () => {
-      pushed = await sendPush(n.userId, { title: n.title, body: n.body, url: n.url });
-      return pushed > 0 ? 'sent' : 'no devices';
+  // Browsers and the phone apps are told separately, so one failing does not hide the other.
+  const push = { title: n.title, body: n.body, url: n.url };
+  for (const [channel, on, send] of [
+    ['push', features.push, sendPush],
+    ['app', features.apns || features.fcm, sendNative],
+  ] as const) {
+    if (!wantsPush || !on) continue;
+    await attempt(channel, async () => {
+      const count = await send(n.userId, push);
+      pushed += count;
+      return count > 0 ? 'sent' : 'no devices';
     });
   }
 

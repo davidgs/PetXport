@@ -20,6 +20,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSCameraUsageDescription</key>
+	<string>To take a picture of an animal, a hand-off, or yourself for your profile.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>To show where you are on the route map, and to share your position with your transport team while you drive a leg, if you switch that on.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>To choose a picture of an animal, a hand-off, or yourself for your profile.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

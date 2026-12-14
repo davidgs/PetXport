@@ -17,3 +17,6 @@ demo-pix/
 
 # Written from capacitor.config.ts on every sync
 apps/mobile/www/server.js
+
+# Firebase settings for the Android app; each developer downloads their own (see apps/mobile/STORE.md)
+apps/mobile/android/app/google-services.json
