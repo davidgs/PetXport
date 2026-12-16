@@ -14,7 +14,7 @@ const OPERATOR = 'PetXport';
 const SITE = 'petxport.org';
 export const CONTACT_EMAIL = 'support@petxport.org';
 const GOVERNING_LAW = 'the State of North Carolina, United States';
-const EFFECTIVE = 'November 17, 2026';
+const EFFECTIVE = 'December 16, 2026';
 
 const link = 'font-medium text-brand-700 hover:underline';
 const mail = (
@@ -63,6 +63,10 @@ export function LegalLinks({ className = '' }: { className?: string }) {
       {' · '}
       <Link to="/terms" className="hover:underline">
         Terms and Conditions
+      </Link>
+      {' · '}
+      <Link to="/delete-my-data" className="hover:underline">
+        Delete my data
       </Link>
     </p>
   );
@@ -132,12 +136,15 @@ export function Privacy() {
           email address, phone number if you give it, your message and the legs you offered for.
         </li>
         <li>
+          <strong>Requests to join a rescue:</strong> which organization you asked to join, when, and the message you wrote to it.
+        </li>
+        <li>
           <strong>Sign-in and security records:</strong> a session cookie, passkey public keys if you add a passkey, one-time sign-in codes, and
           whether you agreed to text messages and when.
         </li>
         <li>
-          <strong>Notification records:</strong> which notices were sent to you and by which channel, and your browser's push subscription if you
-          turn push notifications on.
+          <strong>Notification records:</strong> which notices were sent to you and by which channel, and, if you turn notifications on, your
+          browser's push subscription or the address Apple or Google gives your phone for the PetXport app.
         </li>
         <li>
           <strong>Technical logs:</strong> your IP address, the pages requested and the time, kept to run and protect the service.
@@ -184,11 +191,19 @@ export function Privacy() {
         </li>
         <li>
           <strong>If you offer help from a public page,</strong> what you enter goes to the coordinators of that organization and nobody else. They
-          may contact you or invite you to join their team, and can delete your details; ask them, or us, if you want that done.
+          may contact you or invite you to join their team, and can delete your details; ask for that on the{' '}
+          <Link to="/delete-my-data" className={link}>
+            Delete my data
+          </Link>{' '}
+          page.
+        </li>
+        <li>
+          <strong>If you ask to join an organization,</strong> its coordinators can see your name, email address, phone number and the message you
+          wrote while they decide. Other organizations cannot.
         </li>
         <li>
           <strong>The people who run PetXport</strong> can look at an organization's information, including its drivers, transports and chat, when
-          that is needed to keep the service working, help an organization that asks, or deal with misuse. They cannot change it.
+          that is needed to keep the service working, help an organization that asks, or deal with misuse. The only change they can make there is to delete a person's data.
         </li>
       </UL>
 
@@ -206,7 +221,13 @@ export function Privacy() {
           <strong>OpenFreeMap</strong> supplies map images directly to your browser, so it sees your IP address and the area of the map you view.
         </li>
         <li>
-          <strong>Your browser's push service</strong> (run by Apple, Google or Mozilla) delivers push notifications if you turn them on.
+          <strong>Your browser's or phone's notification service</strong> (run by Apple, Google or Mozilla) delivers notifications if you turn them
+          on, in a browser or in the PetXport app for iPhone or Android. It receives the text of each notification.
+        </li>
+        <li>
+          <strong>The PetXport apps</strong> for iPhone and Android show this same service. They use the camera or your pictures only when you choose
+          to add a picture, and your location only while the app is open and you have asked for it. They contain no advertising and no visitor
+          statistics.
         </li>
         <li>
           <strong>Our hosting provider</strong> runs the server the service and its database live on.
@@ -256,8 +277,18 @@ export function Privacy() {
       <H>How long we keep it</H>
       <p>
         We keep your information while your account is open or while an organization you belong to needs its transport records. Sign-in sessions and
-        one-time links and codes expire on their own. To have your account or profile deleted, ask your organization's coordinator or write to {mail}
-        ; records of transports you took part in may be kept by the organization with your name removed.
+        one-time links and codes expire on their own. You can delete your account yourself at any time, on the Account security page under "Delete my account", in a browser or in the app. If you cannot log in, or never had an account, ask on the{' '}
+        <Link to="/delete-my-data" className={link}>
+          Delete my data
+        </Link>{' '}
+        page or write to {mail}. We
+        email you a link to make sure it was you who asked, and then an administrator of your organization, or we, delete it. Deleting removes
+        your log-in, profile, pictures of you, vehicles, offers and the messages you wrote. Records of transports you took part in, including
+        photos of the animals, may be kept by the organization with your name removed.
+      </p>
+      <p>
+        An organization's administrators can also delete everything their organization holds about a member. That does not affect what other
+        organizations hold, or your account, unless you asked for your data to be deleted or never finished setting the account up.
       </p>
 
       <H>Security</H>
@@ -270,6 +301,13 @@ export function Privacy() {
       <UL>
         <li>See and correct your details on your profile and account pages.</li>
         <li>Choose which notifications you get, and switch any of them off.</li>
+        <li>
+          Delete your account on the Account security page, or ask on the{' '}
+          <Link to="/delete-my-data" className={link}>
+            Delete my data
+          </Link>{' '}
+          page.
+        </li>
         <li>Ask us for a copy of your information, or for it to be corrected or deleted, by writing to {mail}.</li>
       </UL>
 
@@ -388,7 +426,7 @@ export function Terms() {
 
       <H>Suspension and closing accounts</H>
       <p>
-        You can stop using the service at any time and ask for your account to be deleted. An organization can remove you from its team. We may
+        You can stop using the service at any time and delete your account on the Account security page. An organization can remove you from its team. We may
         suspend or close an account or an organization that breaks these terms or puts the service or other people at risk.
       </p>
 

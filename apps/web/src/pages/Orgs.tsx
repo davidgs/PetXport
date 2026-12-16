@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Spinner } from '../components/ui';
+import { AskToJoin, WaitingRequests } from '../components/JoinRescue';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { api, errorMessage, logout as signOut, useMe } from '../lib/api';
 
@@ -19,6 +20,7 @@ export function Orgs() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [creating, setCreating] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [name, setName] = useState('');
   const [slug, setSlug] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -106,9 +108,19 @@ export function Orgs() {
         ))}
         {orgs.length === 0 && (
           <Empty>
-            You are not part of a rescue organization yet. If a coordinator invited you, open the link in their email.
-            {allowOrgSignup ? ' Or set up your own organization below.' : ' New rescue organizations are added by invitation; ask the person who runs this site.'}
+            You are not part of a rescue organization yet. If a coordinator invited you, open the link in their email. Otherwise, find your rescue below and ask to join.
           </Empty>
+        )}
+        <WaitingRequests />
+        {orgs.length === 0 || asking ? (
+          <Card className="space-y-3">
+            <h2 className="font-semibold">Ask to join a rescue</h2>
+            <AskToJoin onSent={() => setAsking(false)} />
+          </Card>
+        ) : (
+          <Button variant="ghost" onClick={() => setAsking(true)}>
+            Ask to join another rescue
+          </Button>
         )}
         {user.isPlatformAdmin && (
           <Link to="/admin" className="block">

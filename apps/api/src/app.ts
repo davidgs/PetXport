@@ -19,10 +19,18 @@ import { animalRoutes } from './routes/animals.js';
 import { publicShareRoutes, publicView, shareRoutes, shareUrl } from './routes/share.js';
 import { chatRoutes, chatSocket } from './routes/chat.js';
 import { driverRoutes } from './routes/drivers.js';
+import { adminEraseRoutes, eraseRoutes, publicEraseRoutes } from './routes/erase.js';
+import { joinRoutes, publicJoinRoutes } from './routes/join.js';
 import { orgRoutes } from './routes/orgs.js';
 import { securityRoutes } from './routes/security.js';
 import { transportRoutes } from './routes/transports.js';
 import { webhookRoutes } from './routes/webhooks.js';
+
+/** The iPhone app, as Apple names it. Neither part is a secret; both are public in the App Store. */
+const IOS_APP = '54PAT44GP7.org.petxport.app';
+const ANDROID_APP = 'org.petxport.app';
+/** Pages that open in the phone apps. The Android app lists the same ones in its manifest. */
+const APP_LINK_PATHS = ['/app', '/account', '/o/*', '/invite/*', '/reset/*', '/verify/*'];
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -131,6 +139,29 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ ok: true }));
   // What the sign-up and invitation pages need to know before anyone is logged in.
+  // Tells Apple which iPhone app may use passkeys saved for this site: Apple team ID, then the app's identifier.
+  app.get('/.well-known/apple-app-site-association', async (_req, reply) =>
+    reply
+      .header('Content-Type', 'application/json')
+      .header('Cache-Control', 'public, max-age=3600')
+      .send({
+        webcredentials: { apps: [IOS_APP] },
+        // Links to these pages open the app when it is installed. Public pages stay in the browser.
+        applinks: { details: [{ appIDs: [IOS_APP], components: APP_LINK_PATHS.map((path) => ({ '/': path })) }] },
+      }),
+  );
+
+  // The same for Android, which also wants the fingerprint of the certificate the app is signed with.
+  app.get('/.well-known/assetlinks.json', async (_req, reply) => {
+    if (env.androidCertFingerprints.length === 0) return reply.status(404).send({ error: 'Not found' });
+    return reply.header('Cache-Control', 'public, max-age=3600').send([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: { namespace: 'android_app', package_name: ANDROID_APP, sha256_cert_fingerprints: env.androidCertFingerprints },
+      },
+    ]);
+  });
+
   app.get('/api/features', async () => ({ sms: features.sms }));
 
   await app.register(authRoutes);
@@ -138,6 +169,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(securityRoutes);
   await app.register(webhookRoutes);
   await app.register(publicShareRoutes);
+  await app.register(publicJoinRoutes);
+  await app.register(publicEraseRoutes);
+  await app.register(adminEraseRoutes);
   await app.register(chatSocket);
 
   // Everything below /api/o/:slug runs inside one organization.
@@ -172,6 +206,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       await scoped.register(chatRoutes);
       await scoped.register(animalRoutes);
       await scoped.register(shareRoutes);
+      await scoped.register(joinRoutes);
+      await scoped.register(eraseRoutes);
     },
     { prefix: '/api/o/:slug' },
   );

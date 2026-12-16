@@ -92,6 +92,27 @@
       "when": 1797019331536,
       "tag": "0012_glossy_cassandra_nova",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797260124687,
+      "tag": "0013_goofy_korvac",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797366114039,
+      "tag": "0014_loving_killmonger",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797428608332,
+      "tag": "0015_graceful_deathbird",
+      "breakpoints": true
     }
   ]
 }

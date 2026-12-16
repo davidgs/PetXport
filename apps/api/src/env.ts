@@ -68,6 +68,18 @@ export const env = {
   vapidPublicKey: isTest ? '' : (process.env.VAPID_PUBLIC_KEY ?? ''),
   vapidPrivateKey: isTest ? '' : (process.env.VAPID_PRIVATE_KEY ?? ''),
   vapidSubject: process.env.VAPID_SUBJECT ?? 'mailto:admin@localhost',
+  /** iPhone notifications: the path to Apple's .p8 key file, its key ID, and the Apple team it belongs to. */
+  apnsKeyFile: isTest ? '' : (process.env.APNS_KEY_FILE ?? '').trim(),
+  apnsKeyId: (process.env.APNS_KEY_ID ?? '').trim(),
+  apnsTeamId: (process.env.APNS_TEAM_ID ?? '54PAT44GP7').trim(),
+  apnsTopic: (process.env.APNS_TOPIC ?? 'org.petxport.app').trim(),
+  /** Android app links: SHA-256 fingerprints of the certificates the app is signed with, comma-separated. */
+  androidCertFingerprints: (process.env.ANDROID_CERT_FINGERPRINTS ?? '')
+    .split(',')
+    .map((f) => f.trim().toUpperCase())
+    .filter((f) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(f)),
+  /** Android notifications: the path to the Firebase service-account JSON file. */
+  fcmServiceAccountFile: isTest ? '' : (process.env.FCM_SERVICE_ACCOUNT_FILE ?? '').trim(),
   /** Brevo API key (not the SMTP key) and the sender shown on texts; both are needed for SMS. */
   brevoApiKey: isTest ? '' : (process.env.BREVO_API_KEY ?? ''),
   brevoSmsSender: isTest ? '' : (process.env.BREVO_SMS_SENDER ?? '').trim(),
@@ -84,4 +96,6 @@ export const env = {
 export const features = {
   sms: Boolean(env.brevoApiKey && env.brevoSmsSender),
   push: Boolean(env.vapidPublicKey && env.vapidPrivateKey),
+  apns: Boolean(env.apnsKeyFile && env.apnsKeyId),
+  fcm: Boolean(env.fcmServiceAccountFile),
 };

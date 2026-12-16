@@ -217,6 +217,67 @@ function Passkeys({ settings, refresh, email }: { settings: SecuritySettings; re
 }
 
 /** Sign-in settings for the account itself, the same whichever organization you are working in. */
+/** Deleting the account. Both app stores require this to be possible inside the app. */
+function DeleteAccount() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await api('/me', { method: 'DELETE', body: { password } });
+      localStorage.removeItem('petxport.deviceToken');
+      qc.clear();
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">Delete my account</h2>
+      <p className="text-sm text-slate-600">
+        This removes your log-in, your profile in every rescue you belong to, your pictures, your vehicles and the messages you wrote. Legs you had
+        agreed to drive are opened again for someone else. It cannot be undone.
+      </p>
+      {!open ? (
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          Delete my account…
+        </Button>
+      ) : (
+        <form onSubmit={(e) => void submit(e)} className="space-y-3">
+          <Field label="Your password, to confirm">
+            <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          {error && <p className="text-sm text-red-700">{error}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" variant="danger" disabled={busy || !password}>
+              {busy ? 'Deleting…' : 'Delete my account for good'}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setOpen(false);
+                setPassword('');
+                setError('');
+              }}
+            >
+              Keep my account
+            </Button>
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
 export function Account() {
   const me = useMe();
   const qc = useQueryClient();
@@ -260,6 +321,7 @@ export function Account() {
           </Card>
         </>
       )}
+      <DeleteAccount />
     </div>
   );
 }

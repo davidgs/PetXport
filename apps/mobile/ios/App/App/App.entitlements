@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Notifications. Xcode switches this to "production" itself when it builds for the App Store. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Lets the app use passkeys saved for petxport.org, and open links to it. The site names this app in /.well-known/apple-app-site-association. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>webcredentials:petxport.org</string>
+		<string>applinks:petxport.org</string>
+	</array>
+</dict>
+</plist>

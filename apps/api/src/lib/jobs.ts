@@ -9,6 +9,25 @@ export function registerJob(kind: string, handler: JobHandler): void {
   handlers.set(kind, handler);
 }
 
+type Held = { kind: string; payload: Record<string, unknown>; runAt: Date };
+let held: Held[] | null = null;
+
+/**
+ * From now on this process keeps its jobs to itself instead of queueing them. A script that
+ * creates sample data beside a running server uses this, so the server never sends its messages.
+ */
+export function holdJobs(): void {
+  held ??= [];
+}
+
+/** Runs the held jobs that are due, in this process, and forgets the ones planned for later. */
+export async function runHeldJobs(): Promise<void> {
+  while (held?.length) {
+    const job = held.shift()!;
+    if (job.runAt.getTime() <= Date.now()) await handlers.get(job.kind)?.(job.payload);
+  }
+}
+
 /** Queue work. Pass the current transaction so the job only exists if the transaction commits. */
 export async function enqueue(
   db: Tx | typeof globalDb,
@@ -16,6 +35,10 @@ export async function enqueue(
   payload: Record<string, unknown>,
   opts: { runAt?: Date; dedupeKey?: string } = {},
 ): Promise<void> {
+  if (held) {
+    held.push({ kind, payload, runAt: opts.runAt ?? new Date() });
+    return;
+  }
   await db
     .insert(jobs)
     .values({ kind, payload, runAt: opts.runAt ?? new Date(), dedupeKey: opts.dedupeKey ?? null })

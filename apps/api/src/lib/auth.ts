@@ -3,7 +3,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { and, eq, gt, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { globalDb } from '../db/client.js';
-import { authChallenges, authTokens, sessions, users } from '../db/schema.js';
+import { authChallenges, authTokens, deletionRequests, sessions, users } from '../db/schema.js';
 import { env } from '../env.js';
 import { disconnectUser } from './hub.js';
 
@@ -162,5 +162,7 @@ export async function purgeExpired(): Promise<void> {
   await globalDb.delete(sessions).where(lt(sessions.expiresAt, new Date()));
   const weekAgo = new Date(Date.now() - 7 * 86400_000);
   await globalDb.delete(authTokens).where(or(lt(authTokens.expiresAt, weekAgo), lt(authTokens.usedAt, weekAgo)));
+  // Requests nobody confirmed. Their links stop working after a week as well.
+  await globalDb.delete(deletionRequests).where(and(isNull(deletionRequests.confirmedAt), lt(deletionRequests.createdAt, weekAgo)));
   await globalDb.delete(authChallenges).where(lt(authChallenges.expiresAt, new Date(Date.now() - 3600_000)));
 }

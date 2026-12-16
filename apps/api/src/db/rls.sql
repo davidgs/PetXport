@@ -37,6 +37,10 @@ end $$;
 drop policy if exists own_memberships on public.memberships;
 create policy own_memberships on public.memberships for select using (user_id = app_user());
 
+-- The same for the requests a person has sent to join an organization they are not in yet.
+drop policy if exists own_join_requests on public.join_requests;
+create policy own_join_requests on public.join_requests for select using (user_id = app_user());
+
 -- On PostgreSQL 14 and earlier every role may create objects in "public" by default.
 revoke create on schema public from public;
 

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "seed": "tsx src/db/seed.ts",
+    "review-account": "tsx src/db/review-account.ts",
     "addresses:tidy": "tsx src/db/tidy-addresses.ts"
   },
   "dependencies": {

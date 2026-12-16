@@ -1,9 +1,12 @@
-import { MAX_LOGO_BYTES, ROLES, type Member, type Role } from '@petxport/shared';
+import { MAX_LOGO_BYTES, ROLES, type DeletionRequest, type JoinRequestMode, type Member, type Role } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
 import { Avatar } from '../components/Avatar';
+import { EraseDialog, fromRescueText, type EraseTarget } from '../components/EraseDialog';
 import { Badge, Button, Card, ErrorNote, Field, Input, Notice, PageTitle, Select, Spinner } from '../components/ui';
 import { api, errorMessage, useMe, useOrg, useOrgPath } from '../lib/api';
+import { fmtDate } from '../lib/format';
 
 function OrgSettings() {
   const org = useOrg();
@@ -148,6 +151,140 @@ function LogoCard() {
   );
 }
 
+const JOIN_CHOICES: { mode: JoinRequestMode; label: string; hint: string }[] = [
+  { mode: 'off', label: 'Nobody', hint: 'New drivers join only when you invite them.' },
+  { mode: 'link', label: 'People with your join link', hint: 'Share the link on Facebook or your website. You are not listed anywhere.' },
+  { mode: 'listed', label: 'Anyone', hint: 'Your name and logo can also be found by searching when someone creates an account.' },
+];
+
+function JoinCard() {
+  const org = useOrg();
+  const { slug, apiBase } = useOrgPath();
+  const qc = useQueryClient();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const { joinRequests: mode, joinUrl } = org.data!;
+  const choose = async (joinRequests: JoinRequestMode) => {
+    setBusy(true);
+    setError('');
+    try {
+      await api(apiBase, { method: 'PATCH', body: { joinRequests } });
+      await qc.invalidateQueries({ queryKey: ['org', slug] });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="space-y-3">
+      <h2 className="font-semibold">Who can ask to join</h2>
+      <p className="text-sm text-slate-600">Requests appear on the Drivers page for you to approve or decline. Until you approve someone, they see nothing but your name and logo.</p>
+      <fieldset disabled={busy} className="space-y-2">
+        <legend className="sr-only">Who can ask to join</legend>
+        {JOIN_CHOICES.map((c) => (
+          <label key={c.mode} className="flex items-start gap-2 text-sm">
+            <input type="radio" name="join-requests" checked={mode === c.mode} onChange={() => choose(c.mode)} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-700" />
+            <span>
+              <span className="font-medium text-slate-800">{c.label}</span>
+              <span className="block text-slate-500">{c.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {mode !== 'off' && (
+        <div className="flex gap-2">
+          <Input readOnly value={joinUrl} aria-label="Your join link" onFocus={(e) => e.target.select()} />
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            onClick={() =>
+              navigator.clipboard.writeText(joinUrl).then(
+                () => setCopied(true),
+                () => setError('Could not copy. Select the link and copy it yourself.'),
+              )
+            }
+          >
+            {copied ? 'Copied' : 'Copy link'}
+          </Button>
+        </div>
+      )}
+      <ErrorNote error={error} />
+    </Card>
+  );
+}
+
+/** People who asked, on the public page, for their data to be deleted. Nothing is shown when there are none. */
+function DeletionRequests() {
+  const org = useOrg();
+  const { slug, apiBase } = useOrgPath();
+  const qc = useQueryClient();
+  const { data = [] } = useQuery({ queryKey: ['deletion-requests', slug], queryFn: () => api<DeletionRequest[]>(`${apiBase}/deletion-requests`) });
+  const [target, setTarget] = useState<EraseTarget | null>(null);
+  const [notice, setNotice] = useState('');
+  const o = org.data!;
+  if (data.length === 0 && !notice) return null;
+  return (
+    <Card className="space-y-2 border-l-4 border-l-amber-400">
+      <h2 className="font-semibold">
+        Asked for their data to be deleted {data.length > 0 && <Badge tone="amber">{data.length}</Badge>}
+      </h2>
+      {notice && <Notice>{notice}</Notice>}
+      <ul className="divide-y divide-slate-100">
+        {data.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+            <div className="min-w-0">
+              <p className="break-words font-medium">{r.name ?? r.email}</p>
+              <p className="break-words text-slate-500">
+                {r.name ? r.email : 'Offered help from a public page'} · confirmed {fmtDate(r.confirmedAt)}
+              </p>
+            </div>
+            {o.observer ? (
+              <Link to="/admin#delete-data" className="font-medium text-brand-700 hover:underline">
+                Delete in Platform admin
+              </Link>
+            ) : (
+              <Button
+                small
+                variant="danger"
+                onClick={() =>
+                  setTarget({
+                    title: `Delete from ${o.name}`,
+                    email: r.email,
+                    path: `${apiBase}/deletion-requests/${r.id}/erase`,
+                    button: 'Delete their data',
+                    done: `Everything ${o.name} held about ${r.email} has been deleted.`,
+                    children: (
+                      <>
+                        {fromRescueText(r.name ?? r.email, o.name)}
+                        <p>Because they asked for it, their PetXport account is deleted as well once no rescue holds anything about them.</p>
+                      </>
+                    ),
+                  })
+                }
+              >
+                Delete their data…
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {target && (
+        <EraseDialog
+          target={target}
+          onClose={() => setTarget(null)}
+          onDone={(message) => {
+            setTarget(null);
+            setNotice(message);
+            for (const key of ['deletion-requests', 'members', 'drivers']) void qc.invalidateQueries({ queryKey: [key, slug] });
+          }}
+        />
+      )}
+    </Card>
+  );
+}
+
 function Members({ isAdmin }: { isAdmin: boolean }) {
   const { slug, apiBase } = useOrgPath();
   const me = useMe();
@@ -159,6 +296,8 @@ function Members({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const refresh = () => qc.invalidateQueries({ queryKey: ['members', slug] });
+  const org = useOrg().data!;
+  const [target, setTarget] = useState<EraseTarget | null>(null);
 
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setError('');
@@ -200,7 +339,7 @@ function Members({ isAdmin }: { isAdmin: boolean }) {
                 </p>
                 <p className="truncate text-xs text-slate-500">{m.email}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {m.status === 'invited' && <Badge tone="amber">Invited</Badge>}
                 {m.status === 'disabled' && <Badge tone="rose">Removed</Badge>}
                 {isAdmin ? (
@@ -235,6 +374,31 @@ function Members({ isAdmin }: { isAdmin: boolean }) {
                           Remove
                         </Button>
                       ))}
+                    {!self && (
+                      <Button
+                        small
+                        variant="danger"
+                        aria-label={`Delete all data about ${m.name}`}
+                        onClick={() =>
+                          setTarget({
+                            title: `Delete from ${org.name}`,
+                            email: m.email,
+                            // Looking in as platform admin, the rescue's own address for this is closed to them.
+                            path: org.observer ? `/admin/orgs/${org.id}/members/${m.userId}/erase` : `${apiBase}/members/${m.userId}/erase`,
+                            button: 'Delete their data',
+                            done: `Everything ${org.name} held about ${m.name} has been deleted.`,
+                            children: (
+                              <>
+                                {fromRescueText(m.name, org.name)}
+                                <p>Their PetXport account stays, unless they asked for it to be deleted or never set it up. To only take them off the team, use Remove.</p>
+                              </>
+                            ),
+                          })
+                        }
+                      >
+                        Delete data…
+                      </Button>
+                    )}
                   </>
                 ) : (
                   <Badge>{m.role}</Badge>
@@ -246,6 +410,18 @@ function Members({ isAdmin }: { isAdmin: boolean }) {
       </ul>
       <ErrorNote error={error} />
       {notice && <Notice>{notice}</Notice>}
+      {target && (
+        <EraseDialog
+          target={target}
+          onClose={() => setTarget(null)}
+          onDone={(message) => {
+            setTarget(null);
+            setError('');
+            setNotice(message);
+            for (const key of ['deletion-requests', 'members', 'drivers']) void qc.invalidateQueries({ queryKey: [key, slug] });
+          }}
+        />
+      )}
       {isAdmin && (
         <form onSubmit={invite} className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
           <Field label="Invite a coordinator or admin">
@@ -270,8 +446,10 @@ export function Settings() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageTitle title="Settings" />
+      {isAdmin && <DeletionRequests />}
       {isAdmin ? <OrgSettings /> : <Notice>Only admins can change organization settings.</Notice>}
       {isAdmin && <LogoCard />}
+      {isAdmin && <JoinCard />}
       <Members isAdmin={isAdmin} />
       <Card>
         <h2 className="mb-2 font-semibold">Notification channels on this server</h2>

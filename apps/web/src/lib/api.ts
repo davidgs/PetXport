@@ -1,3 +1,4 @@
+import { inApp } from './native';
 import type { Me, OrgDetail } from '@petxport/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -64,5 +65,7 @@ export async function logout(): Promise<void> {
   } catch {
     // Push is optional; signing out must still work.
   }
-  await api('/auth/logout', { body: pushEndpoint ? { pushEndpoint } : {} });
+  // In the phone apps: this phone stops getting the account's notifications too.
+  const deviceToken = inApp ? localStorage.getItem('petxport.deviceToken') : null;
+  await api('/auth/logout', { body: { ...(pushEndpoint ? { pushEndpoint } : {}), ...(deviceToken ? { deviceToken } : {}) } });
 }

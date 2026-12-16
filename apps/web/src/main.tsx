@@ -1,13 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode, useEffect, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Account } from './pages/Account';
 import { Admin } from './pages/Admin';
 import { Animals } from './pages/Animals';
 import { Forgot, Invite, Login, Reset, Signup, Verify } from './pages/Auth';
+import { ConfirmDeletion, DeleteMyData } from './pages/DeleteMyData';
 import { Drivers } from './pages/Drivers';
 import { Home } from './pages/Home';
+import { Join } from './pages/Join';
 import { Privacy, Terms } from './pages/Legal';
 import { OrgLayout } from './pages/OrgLayout';
 import { Orgs } from './pages/Orgs';
@@ -19,6 +21,9 @@ import { Transport } from './pages/Transport';
 import { TransportNew } from './pages/TransportNew';
 import { Spinner } from './components/ui';
 import { counterLoaded, isPublicPath } from './lib/analytics';
+import { useMe } from './lib/api';
+import { inApp } from './lib/native';
+import { refreshAppPush, startNativeApp } from './lib/nativeApp';
 import './lib/theme';
 import './styles.css';
 
@@ -45,14 +50,29 @@ function LeaveCounterBehind({ children }: { children: ReactNode }) {
   return leaving ? <Spinner /> : children;
 }
 
+/** In the phone apps: follows tapped notifications and links, and keeps this phone registered for the account. */
+function NativeApp() {
+  const navigate = useNavigate();
+  const userId = useMe().data?.user.id;
+  useEffect(() => {
+    void startNativeApp((path) => navigate(path)).catch(() => undefined);
+  }, [navigate]);
+  useEffect(() => {
+    if (userId) void refreshAppPush().catch(() => undefined);
+  }, [userId]);
+  return null;
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
+        {inApp && <NativeApp />}
         <LeaveCounterBehind>
         <Routes>
           {/* The home page is the same for everyone; the app itself starts at /app. */}
-          <Route path="/" element={<Landing />} />
+          {/* The phone apps open straight into the app, not the public site. */}
+          <Route path="/" element={inApp ? <Navigate to="/app" replace /> : <Landing />} />
           <Route path="/app" element={<Orgs />} />
           <Route path="/about" element={<Navigate to="/" replace />} />
           <Route path="/features" element={<Features />} />
@@ -64,6 +84,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/reset/:token" element={<Reset />} />
           <Route path="/verify/:token" element={<Verify />} />
           <Route path="/invite/:token" element={<Invite />} />
+          <Route path="/delete-my-data" element={<DeleteMyData />} />
+          <Route path="/delete-my-data/:token" element={<ConfirmDeletion />} />
+          <Route path="/join/:slug" element={<Join />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/s/:slug/:token" element={<Share />} />

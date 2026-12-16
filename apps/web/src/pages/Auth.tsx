@@ -1,14 +1,15 @@
-import { SMS_DISCLOSURE, SMS_OPT_IN_LABEL, formatPhone, type TwoFactorStep } from '@petxport/shared';
+import { SMS_DISCLOSURE, SMS_OPT_IN_LABEL, formatPhone, type PublicRescue, type TwoFactorStep } from '@petxport/shared';
 import { browserSupportsWebAuthn, startAuthentication, type PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button, Checkbox, ErrorNote, Field, Input, Notice, Spinner } from '../components/ui';
+import { JoinMessage, RescuePicker } from '../components/JoinRescue';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { LegalLinks } from './Legal';
 import { api, errorMessage } from '../lib/api';
 
-function AuthShell({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
+export function AuthShell({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="relative flex min-h-full flex-col items-center justify-center px-4 py-10">
       <ThemeToggle className="absolute right-3 top-3 text-slate-500 hover:bg-slate-100" />
@@ -122,7 +123,7 @@ export function Login() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const finish = async () => {
-    await qc.invalidateQueries();
+    qc.clear();
     const next = params.get('next');
     navigate(next?.startsWith('/') && !next.startsWith('//') ? next : '/app', { replace: true });
   };
@@ -235,8 +236,15 @@ export function Signup() {
   const [phone, setPhone] = useState('');
   const [smsOptIn, setSmsOptIn] = useState(false);
   const [sent, setSent] = useState(false);
+  // Someone who came from a rescue's join link has it chosen for them, until they change it.
+  const [params] = useSearchParams();
+  const linked = params.get('rescue');
+  const fromLink = useQuery({ queryKey: ['rescue', linked], queryFn: () => api<PublicRescue>(`/public/rescues/${encodeURIComponent(linked!)}`), enabled: Boolean(linked) });
+  const [picked, setPicked] = useState<PublicRescue | null>();
+  const rescue = picked === undefined ? (fromLink.data ?? null) : picked;
+  const [joinMessage, setJoinMessage] = useState('');
   const { error, busy, onSubmit } = useSubmit(async () => {
-    await api('/auth/signup', { body: { name, email, password, phone, smsOptIn } });
+    await api('/auth/signup', { body: { name, email, password, phone, smsOptIn, ...(rescue ? { joinSlug: rescue.slug, joinMessage } : {}) } });
     setSent(true);
   });
   if (sent) {
@@ -245,6 +253,7 @@ export function Signup() {
         <Notice>
           We sent a link to <strong>{email}</strong>. Open it and enter your password to finish creating your account. It works for 24 hours.
         </Notice>
+        {rescue && <p className="mt-3 text-sm text-slate-600">Once you have, we will pass your request to join on to {rescue.name}.</p>}
         <p className="mt-3 text-sm text-slate-500">Nothing after a few minutes? Check your spam folder. If you already have an account with this address, the email will say so.</p>
       </AuthShell>
     );
@@ -254,7 +263,7 @@ export function Signup() {
       title="Create your account"
       footer={
         <>
-          Already have one? <Link to="/login" className={link}>Log in</Link>
+          Already have one? <Link to={rescue ? `/login?next=${encodeURIComponent(`/join/${rescue.slug}`)}` : '/login'} className={link}>Log in</Link>
         </>
       }
     >
@@ -270,6 +279,17 @@ export function Signup() {
           <Input type="password" name="new-password" autoComplete="new-password" required minLength={10} value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <PhoneAndTexts phone={phone} setPhone={setPhone} optIn={smsOptIn} setOptIn={setSmsOptIn} />
+        <div className="space-y-3 border-t border-slate-200 pt-4">
+          <RescuePicker label="Which rescue do you want to drive for? (optional)" value={rescue} onChange={setPicked} />
+          {rescue ? (
+            <>
+              <JoinMessage value={joinMessage} onChange={setJoinMessage} />
+              <p className="text-xs text-slate-500">Its coordinators will see your name, email address and phone number, and decide whether to add you.</p>
+            </>
+          ) : (
+            <p className="text-xs text-slate-500">We will ask them to add you as a driver. You can also do this later.</p>
+          )}
+        </div>
         <AgreeLine />
         <ErrorNote error={error} />
         <Button type="submit" disabled={busy} className="w-full">
@@ -288,7 +308,7 @@ export function Verify() {
   const navigate = useNavigate();
   const { error, busy, onSubmit } = useSubmit(async () => {
     await api('/auth/verify', { body: { token, password } });
-    await qc.invalidateQueries();
+    qc.clear();
     navigate('/app', { replace: true });
   });
   return (
@@ -340,7 +360,7 @@ export function Reset() {
   const navigate = useNavigate();
   const { error, busy, onSubmit } = useSubmit(async () => {
     const res = await api<{ loginRequired: boolean }>('/auth/reset', { body: { token, password } });
-    await qc.invalidateQueries();
+    qc.clear();
     // With two-step sign-in on, a reset link alone does not log you in.
     navigate(res.loginRequired ? '/login?reset' : '/app', { replace: true });
   });
@@ -380,7 +400,7 @@ export function Invite() {
   const { error, busy, onSubmit } = useSubmit(async () => {
     const body = info.data?.needsPassword ? { name: name ?? info.data.name, password, phone, smsOptIn } : {};
     const { slug, role, loginRequired } = await api<{ slug: string; role: string; loginRequired: boolean }>(`/invites/${token}/accept`, { body });
-    await qc.invalidateQueries();
+    qc.clear();
     // An existing account is not signed in by the link; the organization page asks them to log in if needed.
     if (loginRequired) return navigate(`/o/${slug}`, { replace: true });
     // Drivers start by filling in their details; whoever runs the rescue starts at its home page.

@@ -105,6 +105,8 @@ about one a second.
 |---|---|
 | Email | `SMTP_URL` (for example `smtps://user:pass@smtp.example.org`) and `MAIL_FROM` |
 | Push | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`; run `pnpm vapid` once to generate them |
+| iPhone app | `APNS_KEY_FILE` and `APNS_KEY_ID`: an Apple push key (.p8) kept in a file on the server |
+| Android app | `FCM_SERVICE_ACCOUNT_FILE`: a Firebase service-account JSON file on the server, and the app built with that project's `google-services.json` in `apps/mobile/android/app/` |
 | Text message | A Brevo account with SMS credits: `BREVO_API_KEY` (an API key, not the SMTP key) and `BREVO_SMS_SENDER` (a name of up to 11 letters and digits, or a number where the country requires one) |
 
 **STOP replies.** Brevo stops texting a number that replies STOP, and can tell PetXport so the
@@ -161,7 +163,7 @@ database changes, restart, health check. It never touches the server's `.env`.
 
 ## Bringing people in
 
-Everyone joins by invitation, and each level invites the one below it.
+Each level invites the one below it. Drivers can also ask to join, if their rescue allows it.
 
 1. **Platform admin ("super-admin") invites rescues.** List your own email address in
    `PLATFORM_ADMIN_EMAILS` in `.env`, restart, and sign up with that address. You land on
@@ -169,15 +171,40 @@ Everyone joins by invitation, and each level invites the one below it.
    creates the rescue's private space and emails the administrator a link (valid 30 days) to
    choose a password and take it over. From `/admin` you can also re-send an invitation and
    suspend or restore an organization. A platform admin can also open any organization
-   ("Look inside") and see what its administrators see, but cannot change anything in it.
+   ("Look inside") and see what its administrators see. The one thing they can change there is
+   to delete a person's data.
 2. **A rescue's admin or coordinator invites drivers.** On the Drivers page, "Invite
    drivers" takes a pasted list of email addresses. Each person gets a link (valid 14 days)
    to choose a password and fill in their own details. "Add with details" and "Import" are
    there for when the coordinator already has the details. Admins invite other coordinators
    and admins in Settings.
+3. **A volunteer asks to join a rescue.** Off until a rescue's admin chooses otherwise in
+   Settings > "Who can ask to join": people with the rescue's join link (`/join/<slug>`), or
+   anyone, which also lists its name and logo in the search on the sign-up page. Requests are
+   sent once the person's email address is confirmed and wait on the Drivers page, where a
+   coordinator approves them (always as a driver) or declines.
 
 By default nobody can create an organization without an invitation. Set
 `ALLOW_ORG_SIGNUP=true` if you would rather let any rescue sign itself up.
+
+### Deleting a person's data
+
+Anyone can ask at `/delete-my-data`, with or without an account. They get an emailed link to
+confirm (it works for 7 days); nothing is shown to anyone until they do. After that:
+
+- **Rescue admins** are notified and see the request at the top of Settings. They delete what
+  their own rescue holds. Once no rescue holds anything, the account goes too.
+- **Platform admins** get an email and see every request on `/admin`, under "Delete someone's
+  data". There they can also find anyone by name or email, and delete them from one rescue or
+  everywhere.
+
+Rescue admins can also delete a member's data without a request, with "Delete data" in
+Settings > Team. ("Remove" only takes someone off the team and keeps their record.) That never
+deletes the account of someone who has signed up, because a rescue can put any address on its list.
+
+Deleting is refused while the person is driving a leg, and while they are the only admin of a
+rescue with other members. Transports stay, without the person's name. Text that other people
+wrote about them, such as a transport's notes, is not searched. Neither are your own database backups.
 
 ## Signing in
 
