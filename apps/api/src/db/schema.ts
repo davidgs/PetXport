@@ -49,6 +49,11 @@ export const organizations = pgTable('organizations', {
   handoffBufferMinutes: integer('handoff_buffer_minutes').notNull().default(15),
   /** IANA zone used when writing times in emails and texts. */
   timezone: text('timezone').notNull().default('America/New_York'),
+  /**
+   * Who may ask to join: nobody ('off'), people who have the organization's join link ('link'), or
+   * anyone, in which case its name and logo can be found in the public search ('listed').
+   */
+  joinRequests: text('join_requests', { enum: ['off', 'link', 'listed'] }).notNull().default('off'),
   /** Set by a platform admin to suspend the organization; its members can no longer open it. */
   disabledAt: ts('disabled_at'),
   createdAt: createdAt(),
@@ -70,6 +75,12 @@ export const users = pgTable('users', {
   contactPhone: text('contact_phone'),
   /** When this person last ticked the box agreeing to text messages; kept as the record of consent. */
   smsConsentAt: ts('sms_consent_at'),
+  /**
+   * The rescue chosen at sign-up, held until the email address is confirmed and only then turned
+   * into a join request, so nobody can send one in someone else's name.
+   */
+  pendingJoinOrgId: uuid('pending_join_org_id').references(() => organizations.id, { onDelete: 'set null' }),
+  pendingJoinMessage: text('pending_join_message'),
   /** When the person last changed their picture; null when they have none. Lets pages link to it without loading it. */
   photoUpdatedAt: ts('photo_updated_at'),
   createdAt: createdAt(),
@@ -174,6 +185,19 @@ export const deviceTokens = pgTable(
   (t) => [index('device_tokens_user_idx').on(t.userId)],
 );
 
+/**
+ * Someone asking, from the public page, for everything held about them to be deleted. Kept by email
+ * address because the person may have no account, only an offer of help they once sent. It counts
+ * once `confirmedAt` is set (they opened the emailed link), and goes when the deletion is done.
+ */
+export const deletionRequests = pgTable('deletion_requests', {
+  id: id(),
+  email: text('email').notNull().unique(),
+  tokenHash: text('token_hash').unique(),
+  confirmedAt: ts('confirmed_at'),
+  createdAt: createdAt(),
+});
+
 export const jobs = pgTable(
   'jobs',
   {
@@ -218,6 +242,24 @@ export const memberships = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('memberships_org_user_idx').on(t.orgId, t.userId), index('memberships_user_idx').on(t.userId)],
+);
+
+/** Someone with an account asking to join as a driver. A coordinator approves or declines. One row per person. */
+export const joinRequests = pgTable(
+  'join_requests',
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    message: text('message'),
+    status: text('status', { enum: ['new', 'approved', 'declined', 'withdrawn'] }).notNull().default('new'),
+    /** When the coordinators were last told about it. */
+    createdAt: createdAt(),
+    decidedAt: ts('decided_at'),
+  },
+  (t) => [uniqueIndex('join_requests_org_user_idx').on(t.orgId, t.userId), index('join_requests_user_idx').on(t.userId)],
 );
 
 export const driverProfiles = pgTable(

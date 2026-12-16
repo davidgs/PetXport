@@ -162,6 +162,7 @@ describe('organization isolation', () => {
       'animal_photos',
       'leg_photos',
       'share_responses',
+      'join_requests',
       'vehicles',
     ];
 

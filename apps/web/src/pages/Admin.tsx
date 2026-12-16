@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Badge, Button, Card, Empty, ErrorNote, Field, Input, Notice, Spinner } from '../components/ui';
+import { DataDeletion } from '../components/DataDeletion';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { api, errorMessage, useMe } from '../lib/api';
 import { fmtDate } from '../lib/format';
@@ -196,8 +197,9 @@ export function Admin() {
           );
         })}
       </section>
+      <DataDeletion />
       <p className="text-xs text-slate-500">
-        As platform admin you can look inside any organization and see what its administrators see: drivers, transports and messages. You cannot change anything there; that stays with its own members.
+        As platform admin you can look inside any organization and see what its administrators see: drivers, transports and messages. The only thing you can change there is to delete a person's data, above or in its Settings; the rest stays with its own members.
       </p>
     </div>
   );

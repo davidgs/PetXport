@@ -151,7 +151,7 @@ export function OrgLayout() {
       {observer && (
         <div className="no-print border-b border-amber-200 bg-amber-100 text-amber-800">
           <p className="mx-auto max-w-5xl px-4 py-2 text-sm">
-            You are looking at {org.data.name} as platform admin. You can see everything here, but not change it.{' '}
+            You are looking at {org.data.name} as platform admin. You can see everything here, but the only thing you can change is to delete a person's data, in Settings.{' '}
             <Link to="/admin" className="font-medium underline">
               Back to all organizations
             </Link>

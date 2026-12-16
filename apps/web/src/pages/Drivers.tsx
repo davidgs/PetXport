@@ -1,4 +1,4 @@
-import { formatPhone, vehicleLabel, type Driver } from '@petxport/shared';
+import { formatPhone, vehicleLabel, type Driver, type JoinRequest } from '@petxport/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Avatar } from '../components/Avatar';
@@ -6,7 +6,7 @@ import { DriverForm, emptyDriver, fromDriver, toProfileBody } from '../component
 import { DriverHistory } from '../components/DriverHistory';
 import { Badge, Button, Card, Checkbox, Empty, ErrorNote, Input, Modal, Notice, PageTitle, Spinner, Textarea } from '../components/ui';
 import { api, errorMessage, useOrg, useOrgPath } from '../lib/api';
-import { fmtDate } from '../lib/format';
+import { fmtDate, relativeTime } from '../lib/format';
 
 const SAMPLE = 'name,email,phone,address,vehicle,availability,max miles,crate capacity,notes';
 
@@ -150,6 +150,73 @@ function ImportDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   );
 }
 
+/** People who asked to join, waiting for an answer. Nothing is shown when there are none. */
+function JoinRequests({ observer, onAnswered }: { observer: boolean; onAnswered: (notice: string) => void }) {
+  const { slug, apiBase } = useOrgPath();
+  const qc = useQueryClient();
+  const { data = [] } = useQuery({ queryKey: ['org-join-requests', slug], queryFn: () => api<JoinRequest[]>(`${apiBase}/join-requests`), refetchInterval: 60_000 });
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  if (data.length === 0 && !error) return null;
+  const answer = async (r: JoinRequest, what: 'approve' | 'decline') => {
+    if (what === 'decline' && !window.confirm(`Decline ${r.name}'s request? They will get an email saying you cannot add them at the moment.`)) return;
+    setBusy(r.id);
+    setError('');
+    try {
+      await api(`${apiBase}/join-requests/${r.id}/${what}`, { body: {} });
+      onAnswered(what === 'approve' ? `${r.name} is now one of your drivers. We have let them know.` : `Declined. We have let ${r.name} know.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      await qc.invalidateQueries({ queryKey: ['org-join-requests', slug] });
+      setBusy('');
+    }
+  };
+  return (
+    <Card className="mb-4 border-l-4 border-l-amber-400">
+      <h2 className="font-semibold">
+        Asking to join <Badge tone="amber">{data.length}</Badge>
+      </h2>
+      <ul className="divide-y divide-slate-100">
+        {data.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 py-3 last:pb-0">
+            <div className="min-w-0 basis-full text-sm sm:flex-1 sm:basis-0">
+              <p className="font-medium">
+                {r.name} <span className="font-normal text-slate-500">· {relativeTime(r.createdAt)}</span>
+              </p>
+              <p className="break-words text-slate-500">
+                <a href={`mailto:${r.email}`} className="text-brand-700 hover:underline">
+                  {r.email}
+                </a>
+                {r.phone && (
+                  <>
+                    {' · '}
+                    <a href={`tel:${r.phone}`} className="text-brand-700 hover:underline">
+                      {formatPhone(r.phone)}
+                    </a>
+                  </>
+                )}
+              </p>
+              {r.message && <p className="mt-1 whitespace-pre-line break-words text-slate-700">{r.message}</p>}
+            </div>
+            {!observer && (
+              <div className="flex gap-2">
+                <Button small disabled={busy !== ''} onClick={() => answer(r, 'approve')}>
+                  Approve
+                </Button>
+                <Button small variant="secondary" disabled={busy !== ''} onClick={() => answer(r, 'decline')}>
+                  Decline
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ErrorNote error={error} />
+    </Card>
+  );
+}
+
 export function Drivers() {
   const { slug, apiBase } = useOrgPath();
   const org = useOrg();
@@ -197,6 +264,13 @@ export function Drivers() {
         <Button onClick={() => setInviting(true)}>Invite drivers</Button>
       </PageTitle>
       {notice && <div className="mb-3"><Notice>{notice}</Notice></div>}
+      <JoinRequests
+        observer={org.data?.observer ?? false}
+        onAnswered={(text) => {
+          setNotice(text);
+          void refresh();
+        }}
+      />
       <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, town, email or phone" className="mb-4 max-w-md" aria-label="Search drivers" />
       {isLoading && <Spinner />}
       <ErrorNote error={error} />

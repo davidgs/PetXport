@@ -34,6 +34,7 @@ import {
 import { HttpError, badRequest, forbidden, notFound, parse, requireUser } from '../lib/http.js';
 import { deleteAccount } from '../lib/deleteAccount.js';
 import { enqueue } from '../lib/jobs.js';
+import { findJoinable, sendPendingJoin } from './join.js';
 import { beginTwoFactor } from './security.js';
 
 const authLimit = { config: { rateLimit: { max: env.isTest ? 10_000 : 10, timeWindow: '1 minute' } } };
@@ -47,7 +48,7 @@ const wantsTexts = (optIn: boolean | undefined): boolean => Boolean(optIn) && fe
  * just filled in the form; otherwise the account's stored answers are used and nothing a
  * profile already holds is overwritten.
  */
-async function carryPhoneToProfile(
+export async function carryPhoneToProfile(
   tx: Tx,
   orgId: string,
   userId: string,
@@ -98,7 +99,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       return { ok: true };
     }
     const passwordHash = await hashPassword(input.password);
-    const contact = { contactPhone: input.phone, smsConsentAt: wantsTexts(input.smsOptIn) ? new Date() : null };
+    const joining = input.joinSlug ? await findJoinable(input.joinSlug) : null;
+    const contact = {
+      contactPhone: input.phone,
+      smsConsentAt: wantsTexts(input.smsOptIn) ? new Date() : null,
+      pendingJoinOrgId: joining?.id ?? null,
+      pendingJoinMessage: joining ? input.joinMessage : null,
+    };
     let user = existing;
     if (existing) {
       // Never verified: at most a roster entry or an abandoned sign-up. The pending password is replaced.
@@ -121,6 +128,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
     if (!(await consumeAuthToken(token.id))) throw badRequest('This confirmation link was already used.');
     await globalDb.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, user.id));
+    await sendPendingJoin(user);
     await startSession(reply, user.id);
     return { ok: true };
   });
@@ -187,7 +195,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     // Receiving the link proves the address, so this also verifies it.
     await globalDb
       .update(users)
-      .set({ passwordHash: await hashPassword(input.password), emailVerifiedAt: user.emailVerifiedAt ?? new Date() })
+      .set({
+        passwordHash: await hashPassword(input.password),
+        emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
+        // Whoever signed up with this address may not have been its owner, so what they asked for is dropped.
+        pendingJoinOrgId: null,
+        pendingJoinMessage: null,
+      })
       .where(eq(users.id, user.id));
     await revokeLinks(user.id, ['reset', 'verify']);
     clearLoginFailures(user.email);
@@ -354,6 +368,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           emailVerifiedAt: new Date(),
           name: input.name ?? membership.displayName ?? user.name,
           contactPhone: input.phone!,
+          pendingJoinOrgId: null,
+          pendingJoinMessage: null,
           smsConsentAt: wantsTexts(input.smsOptIn) ? new Date() : null,
         })
         .where(eq(users.id, user.id));

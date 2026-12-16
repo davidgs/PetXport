@@ -69,6 +69,11 @@ cd apps/mobile && npx cap sync
 
 ## 4. Store listing
 
+For Apple, every field in the order App Store Connect asks for it, with the screenshots, is in
+[store/APP_STORE.md](store/APP_STORE.md).
+The same for Google, with the icon, feature graphic and Android screenshots, is in
+[store/PLAY_STORE.md](store/PLAY_STORE.md).
+
 **Name:** PetXport
 
 **Subtitle / short description (under 30 / 80 characters):**
@@ -124,7 +129,7 @@ used for the app's own function only.
 
 Data is sent over HTTPS. People can delete their account in the app: My profile > Sign-in
 security > Manage > Delete my account. Google also asks for a web address for this:
-https://petxport.org/account (after logging in).
+https://petxport.org/delete-my-data (works without logging in).
 
 ## 6. An account for the reviewers
 
@@ -152,9 +157,9 @@ the rescue exists.
 
 **Note for Apple's reviewer** (App Review Information > Notes):
 
-> PetXport is used by animal rescue organizations to coordinate volunteer drivers. Accounts are
-> created by invitation from a rescue, which is why there is no open sign-up in the app. The
-> account supplied belongs to a demonstration rescue. The app uses notifications (new requests
+> PetXport is used by animal rescue organizations to coordinate volunteer drivers. Anyone can
+> create an account, but an account only sees a rescue's transports after that rescue invites
+> or approves them. The account supplied belongs to a demonstration rescue. The app uses notifications (new requests
 > for drivers, confirmations, chat), the camera and photo library (pictures of animals and
 > hand-offs) and location while in use (the driver's position on the route map, shared with the
 > transport team only when the driver switches it on). Accounts can be deleted in the app under

@@ -6,8 +6,10 @@ import { Account } from './pages/Account';
 import { Admin } from './pages/Admin';
 import { Animals } from './pages/Animals';
 import { Forgot, Invite, Login, Reset, Signup, Verify } from './pages/Auth';
+import { ConfirmDeletion, DeleteMyData } from './pages/DeleteMyData';
 import { Drivers } from './pages/Drivers';
 import { Home } from './pages/Home';
+import { Join } from './pages/Join';
 import { Privacy, Terms } from './pages/Legal';
 import { OrgLayout } from './pages/OrgLayout';
 import { Orgs } from './pages/Orgs';
@@ -82,6 +84,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/reset/:token" element={<Reset />} />
           <Route path="/verify/:token" element={<Verify />} />
           <Route path="/invite/:token" element={<Invite />} />
+          <Route path="/delete-my-data" element={<DeleteMyData />} />
+          <Route path="/delete-my-data/:token" element={<ConfirmDeletion />} />
+          <Route path="/join/:slug" element={<Join />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/s/:slug/:token" element={<Share />} />

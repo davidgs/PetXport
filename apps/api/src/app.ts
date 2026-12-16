@@ -19,6 +19,8 @@ import { animalRoutes } from './routes/animals.js';
 import { publicShareRoutes, publicView, shareRoutes, shareUrl } from './routes/share.js';
 import { chatRoutes, chatSocket } from './routes/chat.js';
 import { driverRoutes } from './routes/drivers.js';
+import { adminEraseRoutes, eraseRoutes, publicEraseRoutes } from './routes/erase.js';
+import { joinRoutes, publicJoinRoutes } from './routes/join.js';
 import { orgRoutes } from './routes/orgs.js';
 import { securityRoutes } from './routes/security.js';
 import { transportRoutes } from './routes/transports.js';
@@ -167,6 +169,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(securityRoutes);
   await app.register(webhookRoutes);
   await app.register(publicShareRoutes);
+  await app.register(publicJoinRoutes);
+  await app.register(publicEraseRoutes);
+  await app.register(adminEraseRoutes);
   await app.register(chatSocket);
 
   // Everything below /api/o/:slug runs inside one organization.
@@ -201,6 +206,8 @@ export async function buildApp(): Promise<FastifyInstance> {
       await scoped.register(chatRoutes);
       await scoped.register(animalRoutes);
       await scoped.register(shareRoutes);
+      await scoped.register(joinRoutes);
+      await scoped.register(eraseRoutes);
     },
     { prefix: '/api/o/:slug' },
   );

@@ -114,6 +114,9 @@ export const signupSchema = z.object({
   phone: contactPhone,
   /** Agreeing to text messages is always a separate choice and never required. */
   smsOptIn: z.boolean().optional(),
+  /** The rescue they would like to join (its web address name), asked once the email address is confirmed. */
+  joinSlug: z.string().max(60).optional(),
+  joinMessage: optionalText(500),
 });
 export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export const forgotSchema = z.object({ email });
@@ -177,7 +180,12 @@ const timezone = z.string().trim().min(1).max(64);
 
 export const createOrgSchema = z.object({ name, slug: slugSchema, timezone: timezone.optional() });
 
+export const JOIN_REQUEST_MODES = ['off', 'link', 'listed'] as const;
+/** Who may ask to join an organization: nobody, people with its link, or anyone (it is then listed in the public search). */
+export type JoinRequestMode = (typeof JOIN_REQUEST_MODES)[number];
+
 export const orgSettingsSchema = z.object({
+  joinRequests: z.enum(JOIN_REQUEST_MODES).optional(),
   name: name.optional(),
   legTargetMiles: z.number().int().min(20).max(400).optional(),
   legTargetMinutes: z.number().int().min(30).max(480).optional(),
@@ -344,6 +352,39 @@ const pushEndpoint = z
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
 
+// ----- deleting a person's data on request -----
+
+export const dataRequestSchema = z.object({ email });
+export const dataRequestConfirmSchema = z.object({ token: z.string().min(10).max(200) });
+/** Deleting someone else's data cannot be undone, so their email address has to be typed as well. */
+export const eraseSchema = z.object({ email });
+export const peopleSearchSchema = z.object({ q: z.string().trim().min(2, 'Type at least two letters').max(120) });
+
+/** A confirmed request to have one's data deleted. */
+export interface DeletionRequest {
+  id: string;
+  email: string;
+  /** Null when the person has no account here. */
+  name: string | null;
+  confirmedAt: string;
+}
+
+/** Someone with an account, as a platform admin sees them when deleting data. */
+export interface AdminPerson {
+  userId: string;
+  name: string;
+  email: string;
+  isPlatformAdmin: boolean;
+  rescues: {
+    orgId: string;
+    name: string;
+    role: Role;
+    status: MemberStatus;
+    /** Nobody else belongs to it, so deleting the person deletes the rescue. */
+    alone: boolean;
+  }[];
+}
+
 /** A phone with the iPhone or Android app, as Apple or Google identifies it for notifications. */
 export const deviceTokenSchema = z.object({
   platform: z.enum(['ios', 'android']),
@@ -411,6 +452,9 @@ export interface OrgDetail {
   legTargetMinutes: number;
   handoffBufferMinutes: number;
   timezone: string;
+  joinRequests: JoinRequestMode;
+  /** The address to give people who may ask to join. */
+  joinUrl: string;
   /** Path of the organization's own logo, or null to use the PetXport paw. */
   logoUrl: string | null;
   role: Role;
@@ -527,6 +571,35 @@ export const shareResponseSchema = z.object({
   /** A field people never see. Anything in it means a script filled the form in. */
   website: z.string().max(200).optional(),
 });
+
+// ----- asking to join a rescue -----
+
+export const rescueSearchSchema = z.object({ q: z.string().trim().min(2, 'Type at least two letters').max(80) });
+export const joinRequestSchema = z.object({ slug: z.string().min(1).max(60), message: optionalText(500) });
+
+/** All that someone outside a rescue sees of it. */
+export interface PublicRescue {
+  slug: string;
+  name: string;
+  logo: string | null;
+}
+
+/** A request this person has sent and is waiting to hear about. */
+export interface MyJoinRequest {
+  slug: string;
+  orgName: string;
+  createdAt: string;
+}
+
+/** What coordinators see of someone asking to join. */
+export interface JoinRequest {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  message: string | null;
+  createdAt: string;
+}
 
 export type ShareResponseStatus = 'new' | 'invited' | 'dismissed';
 

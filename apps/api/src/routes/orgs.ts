@@ -100,6 +100,8 @@ export async function orgRoutes(app: FastifyInstance): Promise<void> {
       legTargetMinutes: c.org.legTargetMinutes,
       handoffBufferMinutes: c.org.handoffBufferMinutes,
       timezone: c.org.timezone,
+      joinRequests: c.org.joinRequests,
+      joinUrl: `${env.appUrl}/join/${c.org.slug}`,
       // The version in the address changes with each upload, so browsers can cache it for good.
       logoUrl: logo ? `/api/o/${c.org.slug}/logo?v=${logo.updatedAt.getTime()}` : null,
       role: c.role,

@@ -9,7 +9,7 @@ import { outbox } from '../src/notify/email.js';
 export async function resetDb(): Promise<void> {
   const client = new pg.Client({ connectionString: env.migrationDatabaseUrl });
   await client.connect();
-  await client.query('truncate organizations, users, jobs, auth_challenges cascade');
+  await client.query('truncate organizations, users, jobs, auth_challenges, deletion_requests cascade');
   await client.end();
   outbox.length = 0;
   resetLoginThrottle();

@@ -611,6 +611,10 @@ export function Guide() {
                     someone with their details, or import a CSV file.
                   </p>
                   <p>Each person gets an email link to create their account and fill in their own profile. Until they do, they show as "Invited".</p>
+                  <p>
+                    To let volunteers come to you, open <B>Settings</B> and choose who can ask to join: people with your join link, or anyone who
+                    searches for your name. Requests wait on <B>Drivers</B> for you to approve or decline.
+                  </p>
                 </>,
               ],
               [
